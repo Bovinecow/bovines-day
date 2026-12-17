@@ -1,0 +1,135 @@
+import type { DayPref, Task } from './types'
+
+// A "day key" is a local calendar date string, YYYY-MM-DD. The day starts at
+// `dayStartHour`, so finishing something at 1am still counts for "yesterday".
+
+export function dayKey(ts: number, dayStartHour = 0): string {
+  const d = new Date(ts - dayStartHour * 3600_000)
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
+function keyToUTC(key: string): number {
+  const [y, m, d] = key.split('-').map(Number)
+  return Date.UTC(y, m - 1, d)
+}
+
+export function addDays(key: string, n: number): string {
+  const d = new Date(keyToUTC(key) + n * 86400_000)
+  return d.toISOString().slice(0, 10)
+}
+
+/** Whole days from a to b (b - a). */
+export function diffDays(a: string, b: string): number {
+  return Math.round((keyToUTC(b) - keyToUTC(a)) / 86400_000)
+}
+
+export function weekday(key: string): number {
+  return new Date(keyToUTC(key)).getUTCDay()
+}
+
+export function isWeekend(key: string): boolean {
+  const w = weekday(key)
+  return w === 0 || w === 6
+}
+
+export function prefMatches(pref: DayPref, key: string): boolean {
+  if (pref === 'any') return true
+  return pref === 'weekends' ? isWeekend(key) : !isWeekend(key)
+}
+
+export type DueState =
+  | { state: 'due'; overdueDays: number } // show today
+  | { state: 'waiting'; overdueDays: number } // due, but today doesn't match its day preference
+  | { state: 'doneToday' }
+  | { state: 'later'; next: string } // next due day key
+  | { state: 'finished' } // one-time task completed
+  | { state: 'someday' }
+
+export function dueState(task: Task, today: string, dayStartHour: number): DueState {
+  if (task.snoozeUntil && task.snoozeUntil > today && !task.completedAt) {
+    return { state: 'later', next: task.snoozeUntil }
+  }
+
+  const lastKey = task.lastDone != null ? dayKey(task.lastDone, dayStartHour) : undefined
+  if (task.type === 'someday') return lastKey === today ? { state: 'doneToday' } : { state: 'someday' }
+
+  if (task.type === 'one_time') {
+    if (task.completedAt) {
+      return dayKey(task.completedAt, dayStartHour) === today ? { state: 'doneToday' } : { state: 'finished' }
+    }
+    return withPref(task.dayPref, today, 0)
+  }
+
+  // recurring
+  if (lastKey === today) return { state: 'doneToday' }
+  const sched = task.schedule ?? { kind: 'interval', every: 1 }
+
+  if (sched.kind === 'interval') {
+    if (!lastKey) return withPref(task.dayPref, today, 0)
+    const next = addDays(lastKey, Math.max(1, sched.every))
+    if (next > today) return { state: 'later', next }
+    return withPref(task.dayPref, today, diffDays(next, today))
+  }
+
+  // fixed days of the week
+  const days = sched.days.length ? sched.days : [0, 1, 2, 3, 4, 5, 6]
+  // most recent scheduled day on or before today
+  let scheduled: string | undefined
+  for (let i = 0; i < 7; i++) {
+    const k = addDays(today, -i)
+    if (days.includes(weekday(k))) {
+      scheduled = k
+      break
+    }
+  }
+  const createdKey = dayKey(task.createdAt, dayStartHour)
+  const coveredUntil = lastKey ?? addDays(createdKey, -1)
+  if (scheduled && scheduled > coveredUntil && scheduled >= createdKey) {
+    return withPref(task.dayPref, today, diffDays(scheduled, today))
+  }
+  for (let i = 1; i <= 7; i++) {
+    const k = addDays(today, i)
+    if (days.includes(weekday(k))) return { state: 'later', next: k }
+  }
+  return { state: 'later', next: addDays(today, 7) }
+}
+
+function withPref(pref: DayPref, today: string, overdueDays: number): DueState {
+  return prefMatches(pref, today) ? { state: 'due', overdueDays } : { state: 'waiting', overdueDays }
+}
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+export const WEEKDAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
+
+export function relativeDay(key: string, today: string): string {
+  const n = diffDays(today, key)
+  if (n === 0) return 'today'
+  if (n === 1) return 'tomorrow'
+  if (n === -1) return 'yesterday'
+  if (n > 1 && n < 7) return WEEKDAYS[weekday(key)]
+  if (n > 0) return `in ${n} days`
+  return `${-n} days ago`
+}
+
+export function scheduleLabel(task: Task): string {
+  if (task.type === 'someday') return 'Someday'
+  if (task.type === 'one_time') return 'One-time'
+  const s = task.schedule
+  if (!s) return 'Repeats'
+  if (s.kind === 'interval') return s.every === 1 ? 'Daily' : `Every ${s.every} days`
+  if (s.days.length === 7) return 'Every day'
+  if (s.days.length === 0) return 'No days picked'
+  const sorted = [...s.days].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7))
+  return sorted.map((d) => WEEKDAYS[d]).join(', ')
+}
+
+export function sinceLabel(ts: number | undefined, today: string, dayStartHour: number): string {
+  if (ts == null) return 'never done'
+  const n = diffDays(dayKey(ts, dayStartHour), today)
+  if (n <= 0) return 'done today'
+  if (n === 1) return 'done yesterday'
+  return `done ${n} days ago`
+}

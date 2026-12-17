@@ -1,1 +1,56 @@
-# bovines-day
+# Bovine’s Day
+
+A personal executive-functioning app: when you're stuck, it hands you one tiny next step.
+Installable on Android (PWA), works offline, syncs between phone and computer through Supabase.
+Free to run: GitHub Pages hosting + Supabase free tier. No paid APIs.
+
+## Status: Phase 1 (core)
+
+- Tasks with category (chore / fun / growth), life area, friction (easy / meh / dread), honest time, tiny first step
+- One-time, repeating (every N days after last done **or** set weekdays), and "someday" ideas
+- Day preference (any / weekdays / weekends), partial-progress tasks, big-project counters ("12 of 30")
+- Today view: what's due (overdue first, easiest first), done today, and fun/growth ideas, so it's never empty
+- Tasks view with filters; add / edit / delete
+- Offline-first (IndexedDB) with Supabase sync and email sign-in (magic link or 6-digit code)
+- Light / dark / system theme, optional dark-in-the-evening; "new day starts at" setting (default 4am)
+- Seed data from the spec (chains, anchors and subtasks arrive in Phase 3)
+
+## Develop
+
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm test         # scheduling rules
+npm run build
+```
+
+Without a `.env.production` (or `.env.local`) the app runs fully local, with no sync.
+
+## One-time setup (summary)
+
+1. **GitHub**: create a public repo named `bovines-day`, push this code, then
+   *Settings → Pages → Source: GitHub Actions*. Every push to `main` deploys to
+   `https://<username>.github.io/bovines-day/`.
+2. **Supabase**: create a project (free). In *SQL Editor*, run `supabase/schema.sql`.
+3. In *Authentication → URL Configuration*, set **Site URL** and add a **Redirect URL** of
+   `https://<username>.github.io/bovines-day/`.
+4. Optional, for signing in from the installed app: in *Authentication → Emails → Magic Link*, add
+   `Your code: {{ .Token }}` to the template, so you can type the code instead of tapping the link.
+5. Put the project URL and publishable (anon) key in `.env.production` (see `.env.example`). Both are
+   safe to publish; Row Level Security keeps the data private to your login.
+6. After signing in once, you can turn off *Allow new users to sign up* in
+   *Authentication → Sign In / Providers*, so nobody else can create an account.
+
+Note: free Supabase projects pause after about a week with no activity. Daily use keeps it awake;
+if it pauses, press *Restore* in the Supabase dashboard (no data is lost).
+
+## How sync works
+
+All data lives in IndexedDB on each device. Every change is stamped with a time and marked "dirty".
+When online and signed in, dirty records are pushed to one `records` table (newest copy wins), then
+anything changed on the server since the last pull is fetched. Starter tasks have fixed ids, so each
+device seeds the same rows and nothing duplicates.
+
+## Icons
+
+`scripts/icon.svg` is the source; regenerate PNGs with `node scripts/make-icons.mjs` (needs Playwright).
