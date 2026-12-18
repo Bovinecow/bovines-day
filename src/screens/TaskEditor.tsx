@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Field, Segmented, Sheet, useUI } from '../components/ui'
 import { WEEKDAY_LETTERS } from '../lib/schedule'
 import { deleteTask, saveTask, useSettings } from '../lib/store'
+import { taskWhys } from '../lib/why'
 import type { Category, CompletionMode, DayPref, Friction, Task, TaskType } from '../lib/types'
 
 const MINUTE_CHIPS = [2, 5, 10, 15, 30, 60]
@@ -10,6 +11,7 @@ const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0] // Monday first
 export function TaskEditor(props: { task: Task; isNew: boolean; onClose: () => void }) {
   const [t, setT] = useState<Task>(props.task)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [whyText, setWhyText] = useState(() => taskWhys(props.task).join('\n'))
   const settings = useSettings()
   const ui = useUI()
   const set = <K extends keyof Task>(k: K, v: Task[K]) => setT((cur) => ({ ...cur, [k]: v }))
@@ -20,7 +22,8 @@ export function TaskEditor(props: { task: Task; isNew: boolean; onClose: () => v
 
   async function save() {
     if (!canSave) return
-    const clean: Task = { ...t, title: t.title.trim(), firstStep: t.firstStep.trim() }
+    const whys = whyText.split('\n').map((x) => x.trim()).filter(Boolean)
+    const clean: Task = { ...t, title: t.title.trim(), firstStep: t.firstStep.trim(), whys }
     if (clean.type !== 'recurring') delete clean.schedule
     else clean.schedule = sched
     if (clean.projectTarget != null && clean.projectTarget <= 0) {
@@ -82,6 +85,16 @@ export function TaskEditor(props: { task: Task; isNew: boolean; onClose: () => v
             placeholder="e.g. grab the trash bag"
             value={t.firstStep}
             onChange={(e) => set('firstStep', e.target.value)}
+          />
+        </Field>
+
+        <Field label="Why it matters" hint="one reason per line; they rotate with the life area's">
+          <textarea
+            className="input"
+            rows={2}
+            placeholder="e.g. so the cat stays happy"
+            value={whyText}
+            onChange={(e) => setWhyText(e.target.value)}
           />
         </Field>
 

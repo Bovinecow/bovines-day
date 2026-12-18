@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { IconClock, IconClose, IconFoot } from '../components/Icons'
 import { TimerRing, useCountdown } from '../components/Timer'
+import { WhyLine } from '../components/WhyLine'
 import { ringAlarm } from '../lib/celebrate'
 import { candidates, PICK_LABEL, pickThree, smallest, TINY_STEPS, type Pick } from '../lib/picker'
 import { dayKey } from '../lib/schedule'
@@ -136,6 +137,7 @@ export function WhatNow(props: {
                   <span className="pick-step">
                     <IconFoot /> {p.task.firstStep || 'Walk over to it and begin.'}
                   </span>
+                  <WhyLine task={p.task} still />
                   <span className="task-meta">
                     <span className="pill-min">
                       <IconClock /> {p.task.minutes} min

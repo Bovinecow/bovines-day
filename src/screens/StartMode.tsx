@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
 import { IconClose, IconFoot } from '../components/Icons'
 import { TimerRing, useCountdown, useWakeLock } from '../components/Timer'
+import { WhyLine } from '../components/WhyLine'
 import { celebrateBig, celebrateSome, ringAlarm } from '../lib/celebrate'
 import { db } from '../lib/db'
 import { completeTask, useSettings } from '../lib/store'
@@ -87,6 +88,7 @@ export function StartMode(props: { target: Task | string; onClose: () => void; o
           <p className="focus-step">
             <IconFoot /> {step}
           </p>
+          {task && <WhyLine task={task} parent={parent} big />}
           <TimerRing
             remaining={phase === 'ended' ? 0 : remaining}
             total={total}

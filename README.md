@@ -41,6 +41,21 @@ Free to run: GitHub Pages hosting + Supabase free tier. No paid APIs.
 - **Phase 3** shows each chain/routine as a skill-tree-style map: steps are nodes that light up as
   they're completed, with the next node glowing.
 
+## Why it matters
+
+Each life area has a few reasons (Settings → Why it matters) and each task can have its own
+(task editor). One reason shows on the pick cards, in Start Mode (tap it for another) and on the
+task; they rotate daily, mixing the task's own reasons with its area's. Starter reasons are
+suggestions kept in code (`src/lib/why.ts`) until you write your own.
+
+## Ideas parked (design later)
+
+- **Events**, e.g. *Apartment Refresh*: a session where you go around tidying and doing the things
+  that have become invisible. Open questions: triggered by a schedule, by you, or by the app
+  noticing neglect? A fixed checklist, an open "sweep" by room, or a mix? Time-boxed? How it
+  scores (big bonus at the end?) and how it shows in the Week view. Likely built on top of Phase 3
+  chains, since an event is a one-off run of steps.
+
 ## Develop
 
 ```bash

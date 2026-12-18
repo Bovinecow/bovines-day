@@ -3,7 +3,8 @@ import { Field, Segmented, Sheet } from '../components/ui'
 import { newId } from '../lib/db'
 import { saveSettings, useSettings, useTasks } from '../lib/store'
 import { sendLoginEmail, signOut, syncNow, useSyncState, verifyCode } from '../lib/sync'
-import type { Barrier, ThemeMode } from '../lib/types'
+import type { Barrier, Settings as SettingsT, ThemeMode } from '../lib/types'
+import { areaWhys } from '../lib/why'
 
 // Android Chrome fires this when the app can be installed.
 type InstallEvent = Event & { prompt: () => Promise<void> }
@@ -116,6 +117,11 @@ export function Settings() {
           max={10}
           onChange={(v) => saveSettings({ pushLimit: v })}
         />
+      </section>
+
+      <section className="card">
+        <h2 className="card-title">Why it matters</h2>
+        <AreaWhys s={s} />
       </section>
 
       <section className="card">
@@ -388,5 +394,48 @@ function BarrierEditor(props: { barrier: Barrier; isNew: boolean; onSave: (b: Ba
         </select>
       </Field>
     </Sheet>
+  )
+}
+
+function AreaWhys({ s }: { s: SettingsT }) {
+  const [area, setArea] = useState(s.areas[0] ?? 'home')
+  const [text, setText] = useState(() => areaWhys(area, s).join('\n'))
+  const [saved, setSaved] = useState(false)
+  function choose(a: string) {
+    setArea(a)
+    setText(areaWhys(a, s).join('\n'))
+    setSaved(false)
+  }
+  function save() {
+    const list = text.split('\n').map((x) => x.trim()).filter(Boolean)
+    void saveSettings({ areaWhys: { ...(s.areaWhys ?? {}), [area]: list } })
+    setSaved(true)
+  }
+  return (
+    <>
+      <p className="muted small">Reasons for each life area. They rotate on every task in that area, mixed with the task’s own reasons. Starter ones are suggestions: replace anything that doesn’t ring true.</p>
+      <div className="chips wrap why-areas">
+        {s.areas.map((a) => (
+          <button key={a} className="chip" aria-pressed={a === area} onClick={() => choose(a)}>
+            {a}
+          </button>
+        ))}
+      </div>
+      <textarea
+        className="input"
+        rows={4}
+        value={text}
+        placeholder={`Why does ${area} matter to you? One reason per line.`}
+        onChange={(e) => {
+          setText(e.target.value)
+          setSaved(false)
+        }}
+      />
+      <div className="row why-save">
+        <button className="btn btn-soft" onClick={save}>
+          {saved ? 'Saved' : `Save ${area} reasons`}
+        </button>
+      </div>
+    </>
   )
 }

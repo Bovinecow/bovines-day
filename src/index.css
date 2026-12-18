@@ -1738,3 +1738,41 @@ textarea.input {
 .move-day.is-current {
   outline: 2px solid var(--accent);
 }
+
+/* Why it matters */
+.why {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 14px;
+  font-style: italic;
+  color: var(--text-2);
+  margin-top: 8px;
+  text-align: left;
+}
+.why[role='button'] {
+  cursor: pointer;
+}
+.why-mark {
+  flex: none;
+  font-style: normal;
+  color: var(--accent);
+}
+.pick .why {
+  margin-top: 0;
+}
+.why-big {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text);
+  max-width: 440px;
+  margin-top: 0;
+  justify-content: center;
+  text-align: center;
+}
+.why-areas {
+  margin: 12px 0 !important;
+}
+.why-save {
+  margin-top: 10px;
+}

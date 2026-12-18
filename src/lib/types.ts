@@ -30,6 +30,7 @@ export interface Task extends SyncMeta {
   minutes: number
   friction: Friction
   firstStep: string
+  whys?: string[] // task-specific reasons; undefined = use suggestions, [] = none
   completionMode: CompletionMode
   parentId?: string // subtasks (Phase 3)
   projectDone?: number // big-project progress (Phase 3)
@@ -88,6 +89,7 @@ export interface Settings extends SyncMeta {
   eveningDarkHour: number // 0-23
   dayStartHour: number // a "day" starts at this hour (late nights count as the previous day)
   areas: string[]
+  areaWhys?: Record<string, string[]> // reasons per life area; undefined = suggestions
   // Used from Phase 2 on; editable now so nothing is hard-coded later.
   timerMinutes: number
   rerollLimit: number

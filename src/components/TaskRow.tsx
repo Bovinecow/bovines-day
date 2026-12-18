@@ -6,6 +6,7 @@ import { completeTask, pushTask, restoreTask, saveTask, skipTask, uncompleteTask
 import type { Task } from '../lib/types'
 import { IconCheck, IconClock, IconFoot } from './Icons'
 import { ProgressBar, useUI } from './ui'
+import { WhyLine } from './WhyLine'
 
 const FRICTION_LABEL = { easy: 'easy start', meh: 'meh', dread: 'dread' } as const
 const COMBO_WORDS = ['', 'Nice!', 'On a roll!', 'Combo ×3!', 'Unstoppable ×4!', 'Machine ×5!', '×6!', '×7!', 'Legendary ×8!']
@@ -139,6 +140,7 @@ export function TaskRow(props: {
               <IconFoot /> <span>First step: {t.firstStep}</span>
             </p>
           )}
+          <WhyLine task={t} />
           <div className="task-actions">
             {!done && !skipped && (
               <button className="btn btn-primary" onClick={() => ui.start(t)}>
