@@ -1,9 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { IconCalendar, IconChain, IconCloud, IconGear, IconList, IconSun } from './components/Icons'
+import { IconCalendar, IconChain, IconCloud, IconGear, IconList, IconStar, IconSun } from './components/Icons'
+import { Unlocked, type UnlockMoment } from './components/Unlocked'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from './lib/db'
+import { PALETTES, UNLOCKS, unlockedIds } from './lib/motivation'
+import { dayKey } from './lib/schedule'
+import { Rewards } from './screens/Rewards'
 import { NextLinks } from './components/NextLinkCard'
 import { UIContext, type StartTarget, type UI } from './components/ui'
-import { setSoundEnabled } from './lib/celebrate'
-import { blankTask, nextLinksAfter, useSettings, type NextLink } from './lib/store'
+import { setBurstStyle, setSoundEnabled } from './lib/celebrate'
+import { blankTask, nextLinksAfter, onJarUnlock, saveSettings, useMotivation, useSettings, type NextLink } from './lib/store'
 import { useSyncState } from './lib/sync'
 import { useApplyTheme, useNow } from './lib/theme'
 import type { Feeling, Task } from './lib/types'
@@ -17,7 +23,7 @@ import { Today } from './screens/Today'
 import { Week } from './screens/Week'
 import { WhatNow } from './screens/WhatNow'
 
-type Tab = 'today' | 'week' | 'chains' | 'tasks' | 'settings'
+type Tab = 'today' | 'week' | 'chains' | 'tasks' | 'rewards' | 'settings'
 type Focus =
   | { kind: 'whatnow'; skipFeeling?: boolean; feeling?: Feeling; key: number }
   | { kind: 'start'; target: StartTarget; feeling?: Feeling; key: number }
@@ -32,6 +38,7 @@ export default function App() {
   const settings = useSettings()
   useApplyTheme(settings)
   useEffect(() => setSoundEnabled(settings.sound), [settings.sound])
+  useEffect(() => setBurstStyle(settings.burstStyle), [settings.burstStyle])
   const now = useNow()
   const [tab, setTabState] = useState<Tab>('today')
   const [editing, setEditing] = useState<{ task: Task; isNew: boolean } | null>(null)
@@ -44,6 +51,15 @@ export default function App() {
     setNext(null)
   }
   const nextTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const [moments, setMoments] = useState<UnlockMoment[]>([])
+  useEffect(
+    () =>
+      onJarUnlock((j) =>
+        setMoments((q) => [...q, { key: j.id + Date.now(), art: j.emoji, title: j.title, sub: 'You filled the jar. Go enjoy it, you earned it.' }]),
+      ),
+    [],
+  )
+  useUnlockWatcher(now, settings.dayStartHour, (m) => setMoments((q) => [...q, ...m]))
   const lastFeeling = useRef<Feeling | undefined>(undefined)
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
@@ -82,6 +98,7 @@ export default function App() {
         {tab === 'today' && <Today now={now} syncBadge={<SyncBadge onClick={() => setTab('settings')} />} />}
         {tab === 'week' && <Week now={now} />}
         {tab === 'chains' && <Chains now={now} />}
+        {tab === 'rewards' && <Rewards now={now} />}
         {tab === 'tasks' && <Tasks now={now} />}
         {tab === 'settings' && <Settings />}
       </main>
@@ -91,6 +108,7 @@ export default function App() {
         <TabButton active={tab === 'week'} onClick={() => setTab('week')} icon={<IconCalendar />} label="Week" />
         <TabButton active={tab === 'chains'} onClick={() => setTab('chains')} icon={<IconChain />} label="Chains" />
         <TabButton active={tab === 'tasks'} onClick={() => setTab('tasks')} icon={<IconList />} label="Tasks" />
+        <TabButton active={tab === 'rewards'} onClick={() => setTab('rewards')} icon={<IconStar />} label="Rewards" />
         <TabButton active={tab === 'settings'} onClick={() => setTab('settings')} icon={<IconGear />} label="Settings" />
       </nav>
 
@@ -131,6 +149,8 @@ export default function App() {
           <NextLinks links={next.links} onClose={() => setNext(null)} />
         </div>
       )}
+
+      {moments[0] && <Unlocked key={moments[0].key} moment={moments[0]} onClose={() => setMoments((q) => q.slice(1))} />}
 
       <div className="toast-wrap" aria-live="polite">
         {toast && (
@@ -192,3 +212,36 @@ function SyncBadge(props: { onClick: () => void }) {
     </button>
   )
 }
+
+/** Themes and bursts unlock from progress; celebrate each one once. */
+function useUnlockWatcher(now: number, dayStartHour: number, show: (m: UnlockMoment[]) => void) {
+  const m = useMotivation(dayKey(now, dayStartHour))
+  const raw = useLiveQuery(async () => (await db.settings.get('settings')) ?? null, [])
+  const showRef = useRef(show)
+  useEffect(() => {
+    showRef.current = show
+  })
+  const ids = m ? unlockedIds({ best: m.best, goodDays: m.goodDays, totalDone: m.totalDone, jarsUnlocked: m.jarsUnlocked }) : null
+  const key = ids?.join(',')
+  useEffect(() => {
+    if (raw === undefined || !ids) return
+    const seen = raw?.seenUnlocks
+    // First run on this device: take what's already earned as seen (no pop-up flood).
+    if (!seen) return void saveSettings({ seenUnlocks: ids })
+    const fresh = UNLOCKS.filter((u) => ids.includes(u.id) && !seen.includes(u.id))
+    if (!fresh.length) return
+    void saveSettings({ seenUnlocks: [...seen, ...fresh.map((u) => u.id)] })
+    showRef.current(
+      fresh.map((u) => ({
+        key: u.id,
+        art: u.kind === 'palette' ? `linear-gradient(135deg, ${PALETTES[u.value].swatch[0]} 50%, ${PALETTES[u.value].swatch[1]} 50%)` : BURST_ART[u.value],
+        swatch: u.kind === 'palette',
+        title: u.title,
+        sub: `For your ${u.need}.`,
+        cta: { label: 'Use it now', run: () => void saveSettings(u.kind === 'palette' ? { palette: u.value } : { burstStyle: u.value }) },
+      })),
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, raw === undefined])
+}
+const BURST_ART: Record<string, string> = { stars: '✨', hearts: '💖', rainbow: '🌈' }

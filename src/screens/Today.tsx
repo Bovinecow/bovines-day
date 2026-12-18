@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { celebrateCleared, celebrateDone, lastCelebration } from '../lib/celebrate'
+import { celebrateBig, celebrateCleared, celebrateDone, lastCelebration } from '../lib/celebrate'
+import { recipeText } from '../lib/motivation'
 import { NextLinks } from '../components/NextLinkCard'
 import { chainStatus, litSet } from '../lib/chains'
 import { TaskRow } from '../components/TaskRow'
@@ -13,6 +14,7 @@ import {
   useAllTasksById,
   useChainCtx,
   useChains,
+  useMotivation,
   usePartialCounts,
   useSettings,
   useTasks,
@@ -28,6 +30,18 @@ export function Today(props: { now: number; syncBadge: ReactNode }) {
   const today = dayKey(props.now, settings.dayStartHour)
   const partials = usePartialCounts(today)
   const pieces = useMemo(() => piecesByParent(tasks ?? []), [tasks])
+  const mot = useMotivation(today)
+  // Just met the good-day recipe (not on app open)? Celebrate the streak.
+  const prevMet = useRef<boolean | null>(null)
+  useEffect(() => {
+    if (!mot) return
+    const prev = prevMet.current
+    prevMet.current = mot.todayMet
+    if (prev === false && mot.todayMet && Date.now() - lastCelebration < 4000) {
+      setTimeout(celebrateBig, 650)
+      ui.toast(`Good day! 🔥 ${mot.current}-day streak`)
+    }
+  }, [mot, ui])
   const chains = useChains()
   const ctx = useChainCtx(today)
   const tasksById = useAllTasksById()
@@ -92,7 +106,14 @@ export function Today(props: { now: number; syncBadge: ReactNode }) {
           <p className="eyebrow">{monthDay}</p>
           <h1 className="today-title">{weekday}</h1>
         </div>
-        {props.syncBadge}
+        <div className="today-head-right">
+          {mot && (
+            <span className={`streak-pill ${mot.current ? 'is-on' : ''} ${mot.todayMet ? 'is-met' : ''}`} title="Good-day streak">
+              🔥 {mot.current}
+            </span>
+          )}
+          {props.syncBadge}
+        </div>
       </header>
 
       <button className="whatnow-btn" onClick={() => ui.whatNow()}>
@@ -116,6 +137,25 @@ export function Today(props: { now: number; syncBadge: ReactNode }) {
           <span className="summary-l">done</span>
         </div>
       </section>
+
+      {mot && (settings.recipe.chore + settings.recipe.fun + settings.recipe.growth > 0) && (
+        <section className={`goodday ${mot.todayMet ? 'is-met' : ''}`} aria-label="Good day progress">
+          <div className="goodday-head">
+            <span className="goodday-title">{mot.todayMet ? 'Good day ✓' : 'A good day'}</span>
+            <span className="muted small">{mot.todayMet ? `🔥 ${mot.current}-day streak` : recipeText(settings.recipe)}</span>
+          </div>
+          <div className="goodday-slots">
+            {(['chore', 'fun', 'growth'] as const).flatMap((c) =>
+              Array.from({ length: settings.recipe[c] }, (_, i) => (
+                <span key={c + i} className={`goodday-slot cat-${c} ${mot.todayCounts[c] > i ? 'is-filled' : ''}`}>
+                  <span className="goodday-dot" />
+                  {c}
+                </span>
+              )),
+            )}
+          </div>
+        </section>
+      )}
 
       {links.length > 0 && <NextLinks links={links} title="Keep your chains going" />}
 

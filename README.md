@@ -45,6 +45,14 @@ Free to run: GitHub Pages hosting + Supabase free tier. No paid APIs.
 - **Parts (checklists)**: tasks can have parts (Vacuum: rooms; Bathroom: sink, toilet…). Ticking the last part completes the task, and a progress bar shows "2 of 5".
 - Starter chains: Morning, After work → Gym, Laundry, Shower, After cooking, After eating. Edit them in the Chains tab.
 
+## Phase 4 (motivation)
+
+- **A good day**: 1 chore + 1 fun + 1 growth by default (Settings → A good day). Today shows the three slots filling up; "Did some" counts, "Not needed" doesn't.
+- **Streak** of good days, shown on Today (🔥) and in Rewards. **1 freeze per week** covers a missed day automatically. A freeze spent on a streak that breaks anyway is given back.
+- **Reward jars** (points toward any treat): pick the categories or tasks that fill each jar, the points per thing done, and the target. "Did some" earns half, and "One more round" adds a bonus of half. **Pushing to tomorrow takes back half a completion** (never below zero, and Undo refunds it). A full jar shows a big **Unlocked!** screen, and Rewards keeps the history.
+- Starter jars: New gym gear (from Gym), Takeout night (chores), Shopping trip (growth).
+- **Unlockable themes and bursts**: Forest (3-day streak), Star bursts (25 things done), Ocean (7-day streak), Lavender (first jar unlocked), Heart bursts (10 good days), Berry (14-day streak), Rainbow bursts (100 things done), Midnight gold (30-day streak). All of these are worked out from your history, so they can't drift between devices.
+
 ## Roadmap decisions (agreed after Phase 1)
 
 - **Phase 2** adds a week/calendar view where tasks can be dragged to any day, alongside

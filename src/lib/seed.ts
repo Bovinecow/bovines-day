@@ -1,12 +1,12 @@
 import { db, getMeta, setMeta } from './db'
-import type { Chain, ChainNode, NodeKind, Task } from './types'
+import type { Chain, ChainNode, NodeKind, Task, Jar } from './types'
 
 // Starter data from the spec (§7). Seed records use fixed ids and
 // updatedAt = 1, and are NOT marked dirty: every device seeds the same rows,
 // and any real edit (newer updatedAt) wins during sync, so nothing duplicates.
 // Subtask checklists and "why" reasons are suggestions kept in code (subtasks.ts, why.ts).
 
-const SEED_VERSION = 2
+const SEED_VERSION = 3
 
 type SeedTask = Partial<Task> & Pick<Task, 'title' | 'category' | 'area' | 'type' | 'minutes' | 'friction' | 'firstStep'>
 
@@ -128,11 +128,24 @@ function buildNodes(chainKey: string, root: SeedNode): ChainNode[] {
   return out
 }
 
+// Starter reward jars (points toward any treat). Edit or delete them in Rewards.
+const jarSeeds: Omit<Jar, 'id' | 'updatedAt' | 'progress' | 'unlocks' | 'order' | 'createdAt'>[] = [
+  { title: 'New gym gear', emoji: '🎽', categories: [], taskIds: ['seed-gym'], perDone: 10, target: 100 },
+  { title: 'Takeout night', emoji: '🍜', categories: ['chore'], taskIds: [], perDone: 5, target: 100 },
+  { title: 'Shopping trip', emoji: '🛍️', categories: ['growth'], taskIds: [], perDone: 10, target: 120 },
+]
+const jarKeys = ['gear', 'takeout', 'shopping']
+
 export async function seedIfNeeded() {
   const v = (await getMeta<number>('seedVersion')) ?? 0
   if (v >= SEED_VERSION) return
   const created = Date.now()
-  await db.transaction('rw', db.tasks, db.chains, db.meta, async () => {
+  await db.transaction('rw', db.tasks, db.chains, db.jars, db.meta, async () => {
+    for (const [i, j] of jarSeeds.entries()) {
+      const id = `seed-jar-${jarKeys[i]}`
+      if (await db.jars.get(id)) continue
+      await db.jars.put({ ...j, id, progress: 0, unlocks: [], order: i, createdAt: created, updatedAt: 1, dirty: 0 })
+    }
     for (const [i, c] of chainSeeds.entries()) {
       const id = `seed-chain-${c.key}`
       if (await db.chains.get(id)) continue

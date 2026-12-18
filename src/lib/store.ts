@@ -4,6 +4,7 @@ import { addDays, dayKey } from './schedule'
 import { requestSync } from './sync'
 import { chainStatus, litSet, nextAfterNode, nodeKey, type ChainCtx } from './chains'
 import { subtasksOf } from './subtasks'
+import { creditFor, emptyCounts, pushCost, streaks, type DayCounts, type StreakInfo } from './motivation'
 import {
   DEFAULT_SETTINGS,
   type Chain,
@@ -12,6 +13,7 @@ import {
   type Checkin,
   type Completion,
   type Feeling,
+  type Jar,
   type Settings,
   type Task,
 } from './types'
@@ -76,11 +78,16 @@ export async function completeTask(
   const { dayStartHour } = await getSettings()
   const now = Date.now()
   const id = newId()
-  await db.transaction('rw', db.tasks, db.completions, async () => {
+  let filled: Jar[] = []
+  await db.transaction('rw', db.tasks, db.completions, db.jars, async () => {
     const t = await db.tasks.get(taskId)
     if (!t) return
+    const jar = await creditJars(t, opts)
+    filled = jar.filled
     const c: Completion = {
       id,
+      jarCredits: Object.keys(jar.credits).length ? jar.credits : undefined,
+      jarUnlocked: jar.filled.length ? jar.filled.map((j) => j.id) : undefined,
       updatedAt: 0,
       taskId,
       at: now,
@@ -107,14 +114,114 @@ export async function completeTask(
     }
   })
   requestSync()
+  for (const j of filled) emitUnlock(j)
   return id
 }
 
+// ---------- Reward jars ----------
+
+const feeds = (j: Jar, t: Task) => !j.deleted && (j.taskIds.includes(t.id) || (t.parentId && j.taskIds.includes(t.parentId)) || j.categories.includes(t.category))
+
+/** Adds points to every jar a task feeds. Returns what was added and which jars filled up. */
+async function creditJars(t: Task, opts: { partial?: boolean; subId?: string; oneMoreRound?: boolean }) {
+  const credits: Record<string, number> = {}
+  const filled: Jar[] = []
+  for (const j of await db.jars.toArray()) {
+    if (!feeds(j, t)) continue
+    const pts = creditFor(j.perDone, opts)
+    if (!pts) continue
+    credits[j.id] = pts
+    let progress = j.progress + pts
+    const unlocks = [...(j.unlocks ?? [])]
+    if (j.target > 0 && progress >= j.target) {
+      progress -= j.target
+      unlocks.push({ at: Date.now() })
+      filled.push({ ...j, progress, unlocks })
+    }
+    await db.jars.put(stamp({ ...j, progress, unlocks }))
+  }
+  return { credits, filled }
+}
+
+async function refundJars(credits: Record<string, number> | undefined, unlocked: string[] | undefined, sign = -1) {
+  for (const [jarId, pts] of Object.entries(credits ?? {})) {
+    const j = await db.jars.get(jarId)
+    if (!j) continue
+    let progress = j.progress + sign * pts
+    let unlocks = j.unlocks ?? []
+    if (unlocked?.includes(jarId) && unlocks.length) {
+      progress += j.target
+      unlocks = unlocks.slice(0, -1)
+    }
+    await db.jars.put(stamp({ ...j, progress: Math.max(0, progress), unlocks }))
+  }
+}
+
+type UnlockListener = (j: Jar) => void
+const unlockListeners = new Set<UnlockListener>()
+export function onJarUnlock(fn: UnlockListener) {
+  unlockListeners.add(fn)
+  return () => void unlockListeners.delete(fn)
+}
+function emitUnlock(j: Jar) {
+  for (const fn of unlockListeners) fn(j)
+}
+
+export function useJars(): Jar[] | undefined {
+  return useLiveQuery(async () => (await db.jars.toArray()).filter((j) => !j.deleted).sort((a, b) => a.order - b.order || a.createdAt - b.createdAt), [])
+}
+export async function saveJar(j: Jar) {
+  await db.jars.put(stamp(j))
+  requestSync()
+}
+export async function deleteJar(id: string) {
+  const j = await db.jars.get(id)
+  if (j) await db.jars.put(stamp({ ...j, deleted: true }))
+  requestSync()
+}
+export function blankJar(order: number): Jar {
+  return { id: newId(), updatedAt: 0, title: '', emoji: '🎁', categories: [], taskIds: [], perDone: 10, target: 100, progress: 0, unlocks: [], order, createdAt: Date.now() }
+}
+/** Jars a task feeds, for showing "+10 Takeout night" hints. */
+export function jarsFor(jars: Jar[], t: Task): Jar[] {
+  return jars.filter((j) => feeds(j, t))
+}
+
+// ---------- Good days & streaks ----------
+
+export interface Motivation extends StreakInfo {
+  byDay: Map<string, DayCounts>
+  todayCounts: DayCounts
+  totalDone: number
+  jarsUnlocked: number
+}
+
+export function useMotivation(today: string): Motivation | undefined {
+  return useLiveQuery(async () => {
+    const [s, cs, tasks, jars] = await Promise.all([getSettings(), db.completions.toArray(), db.tasks.toArray(), db.jars.toArray()])
+    const cat = new Map(tasks.map((t) => [t.id, t.category]))
+    const byDay = new Map<string, DayCounts>()
+    let totalDone = 0
+    for (const c of cs) {
+      if (c.deleted || c.skipped) continue
+      const k = cat.get(c.taskId)
+      if (!k) continue
+      if (!c.subId) totalDone++
+      if (!byDay.has(c.day)) byDay.set(c.day, emptyCounts())
+      byDay.get(c.day)![k]++
+    }
+    const info = streaks(byDay, today, s.recipe, s.freezesPerWeek)
+    const jarsUnlocked = jars.filter((j) => !j.deleted).reduce((n, j) => n + (j.unlocks?.length ?? 0), 0)
+    return { ...info, byDay, todayCounts: byDay.get(today) ?? emptyCounts(), totalDone, jarsUnlocked }
+  }, [today])
+}
+
 export async function undoCompletion(completionId: string) {
-  await db.transaction('rw', db.tasks, db.completions, async () => {
+  await db.transaction('rw', db.tasks, db.completions, db.jars, async () => {
     const c = await db.completions.get(completionId)
     if (!c || c.deleted) return
     await db.completions.put(stamp({ ...c, deleted: true }))
+    await refundJars(c.jarCredits, c.jarUnlocked)
     const t = await db.tasks.get(c.taskId)
     if (!t) return
     if (c.skipped) {
@@ -197,9 +304,48 @@ export async function pushTask(taskId: string): Promise<Task | undefined> {
   const t = await db.tasks.get(taskId)
   if (!t) return
   const tomorrow = addDays(dayKey(Date.now(), dayStartHour), 1)
-  await db.tasks.put(stamp({ ...t, snoozeUntil: tomorrow, pushCount: (t.pushCount ?? 0) + 1 }))
+  await db.transaction('rw', db.tasks, db.jars, async () => {
+    const lastPushDebit = await debitJars(t)
+    await db.tasks.put(stamp({ ...t, snoozeUntil: tomorrow, pushCount: (t.pushCount ?? 0) + 1, lastPushDebit }))
+  })
   requestSync()
   return t
+}
+
+/** Dodging costs a little: half a completion from each jar the task feeds (never below zero). */
+async function debitJars(t: Task): Promise<Record<string, number> | undefined> {
+  const out: Record<string, number> = {}
+  for (const j of await db.jars.toArray()) {
+    if (!feeds(j, t)) continue
+    const pts = Math.min(j.progress, pushCost(j.perDone))
+    if (!pts) continue
+    out[j.id] = pts
+    await db.jars.put(stamp({ ...j, progress: j.progress - pts }))
+  }
+  return Object.keys(out).length ? out : undefined
+}
+
+/** What a completion added to jars, e.g. "+10 New gym gear". */
+export async function creditText(completionId: string | undefined): Promise<string> {
+  const c = completionId ? await db.completions.get(completionId) : undefined
+  const parts: string[] = []
+  for (const [id, pts] of Object.entries(c?.jarCredits ?? {})) {
+    const j = await db.jars.get(id)
+    if (j) parts.push(`+${pts} ${j.emoji}`)
+  }
+  return parts.join(' ')
+}
+
+/** Points the latest push of this task cost, e.g. "−5 Takeout night". */
+export async function lastPushCost(taskId: string): Promise<string | undefined> {
+  const t = await db.tasks.get(taskId)
+  if (!t?.lastPushDebit) return
+  const parts: string[] = []
+  for (const [id, pts] of Object.entries(t.lastPushDebit)) {
+    const j = await db.jars.get(id)
+    if (j) parts.push(`−${pts} ${j.title}`)
+  }
+  return parts.join(', ') || undefined
 }
 
 /** Move a task's next occurrence to a day (Week view). Moving later counts as a push. */
@@ -207,14 +353,21 @@ export async function moveTask(taskId: string, toDay: string, fromDay: string): 
   const t = await db.tasks.get(taskId)
   if (!t) return
   const later = toDay > fromDay
-  await db.tasks.put(stamp({ ...t, snoozeUntil: toDay, pushCount: (t.pushCount ?? 0) + (later ? 1 : 0) }))
+  await db.transaction('rw', db.tasks, db.jars, async () => {
+    const lastPushDebit = later ? await debitJars(t) : undefined
+    await db.tasks.put(stamp({ ...t, snoozeUntil: toDay, pushCount: (t.pushCount ?? 0) + (later ? 1 : 0), lastPushDebit }))
+  })
   requestSync()
   return t
 }
 
 /** Put a task back exactly as it was (undo for push / move). */
 export async function restoreTask(prev: Task) {
-  await db.tasks.put(stamp({ ...prev }))
+  await db.transaction('rw', db.tasks, db.jars, async () => {
+    const cur = await db.tasks.get(prev.id)
+    await refundJars(cur?.lastPushDebit, undefined, 1)
+    await db.tasks.put(stamp({ ...prev }))
+  })
   requestSync()
 }
 

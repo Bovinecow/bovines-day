@@ -120,6 +120,15 @@ export function Settings() {
       </section>
 
       <section className="card">
+        <h2 className="card-title">A good day</h2>
+        <p className="muted small">What a day needs to count toward your streak. “Did some” counts; “Not needed” doesn’t.</p>
+        {(['chore', 'fun', 'growth'] as const).map((c) => (
+          <NumberRow key={c} label={c[0].toUpperCase() + c.slice(1)} value={s.recipe[c]} min={0} max={5} onChange={(v) => saveSettings({ recipe: { ...s.recipe, [c]: v } })} />
+        ))}
+        <NumberRow label="Streak freezes per week" value={s.freezesPerWeek} min={0} max={3} onChange={(v) => saveSettings({ freezesPerWeek: v })} />
+      </section>
+
+      <section className="card">
         <h2 className="card-title">Why it matters</h2>
         <AreaWhys s={s} />
       </section>
@@ -179,7 +188,7 @@ export function Settings() {
         </Field>
       </section>
 
-      <p className="muted center small pad">Bovine’s Day · Phase 3</p>
+      <p className="muted center small pad">Bovine’s Day · Phase 4</p>
     </div>
   )
 }

@@ -4,6 +4,8 @@ import type { DueState } from '../lib/schedule'
 import { relativeDay, scheduleLabel } from '../lib/schedule'
 import {
   completeTask,
+  creditText,
+  lastPushCost,
   pushTask,
   restoreTask,
   saveTask,
@@ -57,7 +59,8 @@ export function TaskRow(props: {
     const cid = await completeTask(t.id)
     setFinishing(false)
     const cheer = COMBO_WORDS[Math.min(level, COMBO_WORDS.length - 1)]
-    if (cid) ui.toast(`${cheer ? cheer + ' ' : ''}Done: ${t.title}`, () => void undoCompletion(cid))
+    const pts = await creditText(cid)
+    if (cid) ui.toast(`${cheer ? cheer + ' ' : ''}Done: ${t.title}${pts ? `  ${pts}` : ''}`, () => void undoCompletion(cid))
     ui.afterDone({ taskId: t.id })
   }
 
@@ -82,7 +85,8 @@ export function TaskRow(props: {
         : left === 1
           ? `Pushed again (${n} of ${pushLimit}). One more and it has to shrink.`
           : `Pushed ${n} of ${pushLimit}. Next time: shrink it or let it go.`
-    ui.toast(msg, () => void restoreTask(prev))
+    const cost = await lastPushCost(t.id)
+    ui.toast(cost ? `${msg} ${cost}` : msg, () => void restoreTask(prev))
   }
 
   async function notNeeded() {

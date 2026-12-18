@@ -37,6 +37,7 @@ export interface Task extends SyncMeta {
   projectDone?: number // big-project progress (Phase 3)
   projectTarget?: number
   pushCount: number // times pushed/moved later since last done
+  lastPushDebit?: Record<string, number> // jar points taken by the latest push (refunded on undo)
   snoozeUntil?: string // planned day (push to tomorrow / moved in Week): due exactly then, overriding the schedule
   lastDone?: number // ms timestamp of last full completion
   lastSkipped?: number // last time marked "not needed" (restarts the schedule, no credit)
@@ -64,6 +65,8 @@ export interface Completion extends SyncMeta {
   prevLastDone?: number // to restore on undo
   prevPushCount?: number
   prevSnoozeUntil?: string
+  jarCredits?: Record<string, number> // points this added to each jar (for undo)
+  jarUnlocked?: string[] // jars this completion filled up
 }
 
 // ---------- Chains (routines), drawn as skill trees ----------
@@ -119,6 +122,28 @@ export interface Barrier {
   taskId?: string // for action 'task'
 }
 
+// ---------- Motivation: reward jars, streaks, unlocks ----------
+
+/** A reward you fill with points by doing things. Hitting the target unlocks it. */
+export interface Jar extends SyncMeta {
+  title: string
+  emoji: string
+  categories: Category[] // every task in these categories feeds it
+  taskIds: string[] // plus these specific tasks
+  perDone: number // points per full completion
+  target: number
+  progress: number
+  unlocks: { at: number }[] // history of times it was unlocked
+  order: number
+  createdAt: number
+}
+
+export interface Recipe {
+  chore: number
+  fun: number
+  growth: number
+}
+
 export type ThemeMode = 'system' | 'light' | 'dark'
 
 export interface Settings extends SyncMeta {
@@ -134,6 +159,12 @@ export interface Settings extends SyncMeta {
   pushLimit: number
   sound: boolean
   barriers: Barrier[]
+  // Phase 4
+  recipe: Recipe // a "good day"
+  freezesPerWeek: number
+  palette: string // unlockable colour theme
+  burstStyle: string // unlockable completion burst
+  seenUnlocks?: string[] // unlocks already celebrated
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -148,6 +179,10 @@ export const DEFAULT_SETTINGS: Settings = {
   rerollLimit: 3,
   pushLimit: 3,
   sound: true,
+  recipe: { chore: 1, fun: 1, growth: 1 },
+  freezesPerWeek: 1,
+  palette: 'sunrise',
+  burstStyle: 'confetti',
   barriers: [
     { id: 'exhausted', label: 'Exhausted', fix: 'Take a nap. Pick a length, lie down, and the timer will wake you.', timers: [20, 90] },
     { id: 'energy', label: 'Pent-up emotion or energy', fix: 'Take your pre-workout, then head to the gym.', timers: [], action: 'task', taskId: 'seed-gym' },

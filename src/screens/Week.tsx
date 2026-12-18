@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import { Sheet, useUI } from '../components/ui'
 import { addDays, dayKey, occurrences, weekday } from '../lib/schedule'
-import { moveTask, restoreTask, useSettings, useTasks } from '../lib/store'
+import { moveTask, restoreTask, useSettings, useTasks, lastPushCost } from '../lib/store'
 import type { Task } from '../lib/types'
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -51,7 +51,8 @@ export function Week(props: { now: number }) {
     const later = to > from
     const count = (prev.pushCount ?? 0) + (later ? 1 : 0)
     const where = `${dayTitle(to, today)}${to === today || to === addDays(today, 1) ? '' : ` ${dateLabel(to)}`}`
-    const msg = later ? `${task.title} → ${where} (moved later ${count}×)` : `${task.title} → ${where}`
+    const cost = later ? await lastPushCost(task.id) : undefined
+    const msg = later ? `${task.title} → ${where} (moved later ${count}×)${cost ? ` ${cost}` : ''}` : `${task.title} → ${where}`
     const shrinkAction = later && count >= settings.pushLimit ? { label: 'Shrink it', run: () => ui.shrink({ ...prev, pushCount: count }) } : undefined
     ui.toast(msg, () => void restoreTask(prev), shrinkAction)
   }

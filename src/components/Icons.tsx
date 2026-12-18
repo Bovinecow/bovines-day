@@ -79,3 +79,8 @@ export const IconChain = (p: SVGProps<SVGSVGElement>) => (
     <path d="M12 6.7v3.1M10.4 13.6l-3.4 3.6M13.6 13.6l3.4 3.6" />
   </svg>
 )
+export const IconStar = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <path d="M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z" />
+  </svg>
+)

@@ -6,7 +6,7 @@ import { WhyLine } from '../components/WhyLine'
 import { celebrateBig, celebrateSome, ringAlarm } from '../lib/celebrate'
 import { db } from '../lib/db'
 import { isChainStep, type StartTarget } from '../components/ui'
-import { completeTask, logNode, nextLinksAfter, useSettings, type NextLink } from '../lib/store'
+import { completeTask, creditText, logNode, nextLinksAfter, useSettings, type NextLink } from '../lib/store'
 
 type Phase = 'running' | 'ended' | 'complete' | 'stopped'
 
@@ -24,6 +24,7 @@ export function StartMode(props: { target: StartTarget; onClose: () => void; onN
   const live = useLiveQuery(() => (id ? db.tasks.get(id) : undefined), [id])
   const task = live ?? initialTask
   const [chainNext, setChainNext] = useState<NextLink[]>([])
+  const [points, setPoints] = useState('')
 
   const total = settings.timerMinutes * 60_000
   const [endAt, setEndAt] = useState(() => Date.now() + total)
@@ -51,7 +52,7 @@ export function StartMode(props: { target: StartTarget; onClose: () => void; onN
 
   async function finish() {
     stopAlarm.current?.()
-    if (task) await completeTask(task.id, { oneMoreRound: rounds > 0 })
+    if (task) setPoints(await creditText(await completeTask(task.id, { oneMoreRound: rounds > 0 })))
     if (chainStep) await logNode(chainStep.chainId, chainStep.nodeId)
     celebrateBig()
     setPhase('complete')
@@ -60,13 +61,13 @@ export function StartMode(props: { target: StartTarget; onClose: () => void; onN
   }
   async function doneSome() {
     stopAlarm.current?.()
-    if (task) await completeTask(task.id, { partial: true, oneMoreRound: rounds > 0 })
+    if (task) setPoints(await creditText(await completeTask(task.id, { partial: true, oneMoreRound: rounds > 0 })))
     celebrateSome(null, cat)
     setPhase('stopped')
   }
   async function stop() {
     stopAlarm.current?.()
-    if (task) await completeTask(task.id, { partial: true, started: true, oneMoreRound: rounds > 0 })
+    if (task) setPoints(await creditText(await completeTask(task.id, { partial: true, started: true, oneMoreRound: rounds > 0 })))
     celebrateSome(null, cat)
     setPhase('stopped')
   }
@@ -141,6 +142,7 @@ export function StartMode(props: { target: StartTarget; onClose: () => void; onN
         <div className="focus-body focus-end">
           <p className="focus-big">{phase === 'complete' ? 'Done!' : 'Nice. That counts.'}</p>
           <p className="focus-title">{title}</p>
+          {points && <p className="focus-points">{points}</p>}
           {rounds > 0 && <p className="focus-sub">+ bonus for {rounds === 1 ? 'one more round' : `${rounds} extra rounds`}</p>}
           <div className="focus-actions">
             {nextPiece ? (

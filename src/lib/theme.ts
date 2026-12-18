@@ -33,7 +33,8 @@ export function useApplyTheme(s: Settings) {
   useEffect(() => {
     const dark = resolveDark(s)
     document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#15140f' : '#f6f3ec')
+    document.documentElement.dataset.palette = s.palette
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? (s.palette === 'midnight' ? '#12111c' : '#15140f') : '#f6f3ec')
   }, [s, tick])
 }
 

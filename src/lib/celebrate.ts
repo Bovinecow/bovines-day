@@ -30,14 +30,22 @@ function getLayer() {
   return layer
 }
 
+// Unlockable burst styles: confetti (default), stars, hearts, rainbow.
+let burstStyle = 'confetti'
+export function setBurstStyle(s: string) {
+  burstStyle = s
+}
+const RAINBOW = ['#ef4444', '#f59e0b', '#eab308', '#22c55e', '#3b82f6', '#8b5cf6']
+
 export function burst(x: number, y: number, colors: string[], count = 18, spread = 1) {
   if (reduced()) return
   const root = getLayer()
+  const palette = burstStyle === 'rainbow' ? RAINBOW : colors
   for (let i = 0; i < count; i++) {
     const p = document.createElement('span')
-    const shape = i % 3
-    p.className = `fx-p fx-s${shape}`
-    p.style.background = colors[i % colors.length]
+    const shape = burstStyle === 'stars' ? 'star' : burstStyle === 'hearts' ? 'heart' : `s${i % 3}`
+    p.className = `fx-p fx-${shape}`
+    p.style.background = palette[i % palette.length]
     p.style.left = `${x}px`
     p.style.top = `${y}px`
     root.appendChild(p)
@@ -172,6 +180,22 @@ export function ringAlarm(repeat = true): () => void {
     if (iv) clearInterval(iv)
     navigator.vibrate?.(0)
   }
+}
+
+/** A reward jar filled up or a theme unlocked: the biggest moment in the app. */
+export function celebrateUnlock() {
+  if (soundOn) {
+    fanfare()
+    setTimeout(() => fanfare(), 380)
+  }
+  navigator.vibrate?.([30, 60, 30, 60, 30, 60, 80])
+  const w = window.innerWidth
+  const h = window.innerHeight
+  const colors = [cssVar('--chore'), cssVar('--fun'), cssVar('--growth'), cssVar('--accent')]
+  burst(w / 2, h * 0.36, colors, 44, 3)
+  setTimeout(() => burst(w * 0.2, h * 0.5, colors, 20, 2), 250)
+  setTimeout(() => burst(w * 0.8, h * 0.5, colors, 20, 2), 400)
+  setTimeout(() => burst(w / 2, h * 0.3, colors, 28, 2.4), 700)
 }
 
 /** Big centred burst (Start Mode finish). */
