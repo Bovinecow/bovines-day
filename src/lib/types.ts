@@ -37,6 +37,8 @@ export interface Task extends SyncMeta {
   pushCount: number // Phase 2
   snoozeUntil?: string // day key; hidden until then (Phase 2 push-to-tomorrow)
   lastDone?: number // ms timestamp of last full completion
+  lastSkipped?: number // last time marked "not needed" (restarts the schedule, no credit)
+  skipStreak?: number // "not needed" in a row; a hint that the schedule is too frequent
   completedAt?: number // one-time tasks: when finished
   createdAt: number
 }
@@ -46,6 +48,9 @@ export interface Completion extends SyncMeta {
   at: number
   day: string // day key the completion counts for
   partial: boolean
+  skipped?: boolean // "not needed": resets the schedule, earns nothing
+  prevLastSkipped?: number
+  prevSkipStreak?: number
   oneMoreRound?: boolean // Phase 2
   prevLastDone?: number // to restore on undo
 }
@@ -62,6 +67,7 @@ export interface Settings extends SyncMeta {
   timerMinutes: number
   rerollLimit: number
   pushLimit: number
+  sound: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -75,4 +81,5 @@ export const DEFAULT_SETTINGS: Settings = {
   timerMinutes: 2,
   rerollLimit: 3,
   pushLimit: 3,
+  sound: true,
 }

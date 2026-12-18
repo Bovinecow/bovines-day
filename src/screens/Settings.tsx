@@ -99,6 +99,17 @@ export function Settings() {
       </section>
 
       <section className="card">
+        <h2 className="card-title">Feel</h2>
+        <label className="toggle-row first">
+          <span>
+            Sounds when you finish things
+            <span className="field-hint">vibration is always on</span>
+          </span>
+          <input type="checkbox" className="switch" checked={s.sound} onChange={(e) => saveSettings({ sound: e.target.checked })} />
+        </label>
+      </section>
+
+      <section className="card">
         <h2 className="card-title">Your day</h2>
         <Field label="A new day starts at" hint="late nights count as the day before">
           <select className="input" value={s.dayStartHour} onChange={(e) => saveSettings({ dayStartHour: Number(e.target.value) })}>

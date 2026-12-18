@@ -72,12 +72,13 @@ export async function completeTask(taskId: string, opts: { partial?: boolean } =
       day: dayKey(now, dayStartHour),
       partial: !!opts.partial,
       prevLastDone: t.lastDone,
+      prevSkipStreak: t.skipStreak,
     }
     await db.completions.put(stamp(c))
     if (opts.partial) {
       if (t.projectTarget) await db.tasks.put(stamp({ ...t, projectDone: Math.min(t.projectTarget, (t.projectDone ?? 0) + 1) }))
     } else {
-      const patch: Partial<Task> = { lastDone: now, snoozeUntil: undefined }
+      const patch: Partial<Task> = { lastDone: now, snoozeUntil: undefined, skipStreak: 0 }
       if (t.type === 'one_time') patch.completedAt = now
       await db.tasks.put(stamp({ ...t, ...patch }))
     }
@@ -93,13 +94,43 @@ export async function undoCompletion(completionId: string) {
     await db.completions.put(stamp({ ...c, deleted: true }))
     const t = await db.tasks.get(c.taskId)
     if (!t) return
+    if (c.skipped) {
+      await db.tasks.put(stamp({ ...t, lastSkipped: c.prevLastSkipped, skipStreak: c.prevSkipStreak ?? 0 }))
+      return
+    }
     if (c.partial) {
       if (t.projectTarget) await db.tasks.put(stamp({ ...t, projectDone: Math.max(0, (t.projectDone ?? 0) - 1) }))
       return
     }
-    await db.tasks.put(stamp({ ...t, lastDone: c.prevLastDone, completedAt: undefined }))
+    await db.tasks.put(stamp({ ...t, lastDone: c.prevLastDone, completedAt: undefined, skipStreak: c.prevSkipStreak ?? t.skipStreak }))
   })
   requestSync()
+}
+
+/** "Doesn't need doing": restarts the schedule without earning credit. Returns the record id for undo. */
+export async function skipTask(taskId: string): Promise<string | undefined> {
+  const { dayStartHour } = await getSettings()
+  const now = Date.now()
+  const id = newId()
+  await db.transaction('rw', db.tasks, db.completions, async () => {
+    const t = await db.tasks.get(taskId)
+    if (!t) return
+    const c: Completion = {
+      id,
+      updatedAt: 0,
+      taskId,
+      at: now,
+      day: dayKey(now, dayStartHour),
+      partial: false,
+      skipped: true,
+      prevLastSkipped: t.lastSkipped,
+      prevSkipStreak: t.skipStreak,
+    }
+    await db.completions.put(stamp(c))
+    await db.tasks.put(stamp({ ...t, lastSkipped: now, skipStreak: (t.skipStreak ?? 0) + 1, snoozeUntil: undefined }))
+  })
+  requestSync()
+  return id
 }
 
 /** Undo today's (most recent) full completion of a task, e.g. when tapping a checked item. */

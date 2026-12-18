@@ -34,6 +34,7 @@ export function Tasks(props: { now: number }) {
       if (d.state === 'due' || d.state === 'waiting') g.due.push({ t, d })
       else if (d.state === 'later') g.later.push({ t, d })
       else if (d.state === 'someday') g.someday.push({ t, d })
+      else if (d.state === 'skippedToday') g.later.push({ t, d })
       else if (d.state === 'doneToday') (t.type === 'someday' ? g.someday : t.type === 'one_time' ? g.finished : g.later).push({ t, d })
       else g.finished.push({ t, d })
     }

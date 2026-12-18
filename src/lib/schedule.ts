@@ -44,6 +44,7 @@ export type DueState =
   | { state: 'due'; overdueDays: number } // show today
   | { state: 'waiting'; overdueDays: number } // due, but today doesn't match its day preference
   | { state: 'doneToday' }
+  | { state: 'skippedToday' } // marked "not needed" today
   | { state: 'later'; next: string } // next due day key
   | { state: 'finished' } // one-time task completed
   | { state: 'someday' }
@@ -54,6 +55,9 @@ export function dueState(task: Task, today: string, dayStartHour: number): DueSt
   }
 
   const lastKey = task.lastDone != null ? dayKey(task.lastDone, dayStartHour) : undefined
+  const skipKey = task.lastSkipped != null ? dayKey(task.lastSkipped, dayStartHour) : undefined
+  // The schedule restarts from whichever is later: done or "not needed".
+  const baseKey = skipKey && (!lastKey || skipKey > lastKey) ? skipKey : lastKey
   if (task.type === 'someday') return lastKey === today ? { state: 'doneToday' } : { state: 'someday' }
 
   if (task.type === 'one_time') {
@@ -65,11 +69,12 @@ export function dueState(task: Task, today: string, dayStartHour: number): DueSt
 
   // recurring
   if (lastKey === today) return { state: 'doneToday' }
+  if (skipKey === today) return { state: 'skippedToday' }
   const sched = task.schedule ?? { kind: 'interval', every: 1 }
 
   if (sched.kind === 'interval') {
-    if (!lastKey) return withPref(task.dayPref, today, 0)
-    const next = addDays(lastKey, Math.max(1, sched.every))
+    if (!baseKey) return withPref(task.dayPref, today, 0)
+    const next = addDays(baseKey, Math.max(1, sched.every))
     if (next > today) return { state: 'later', next }
     return withPref(task.dayPref, today, diffDays(next, today))
   }
@@ -86,7 +91,7 @@ export function dueState(task: Task, today: string, dayStartHour: number): DueSt
     }
   }
   const createdKey = dayKey(task.createdAt, dayStartHour)
-  const coveredUntil = lastKey ?? addDays(createdKey, -1)
+  const coveredUntil = baseKey ?? addDays(createdKey, -1)
   if (scheduled && scheduled > coveredUntil && scheduled >= createdKey) {
     return withPref(task.dayPref, today, diffDays(scheduled, today))
   }

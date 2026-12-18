@@ -1,4 +1,5 @@
-import { useMemo, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { celebrateCleared, lastCelebration } from '../lib/celebrate'
 import { TaskRow } from '../components/TaskRow'
 import { IconPlus } from '../components/Icons'
 import { useUI } from '../components/ui'
@@ -23,7 +24,7 @@ export function Today(props: { now: number; syncBadge: ReactNode }) {
       if (t.parentId) continue
       const d = dueState(t, today, settings.dayStartHour)
       if (d.state === 'due') due.push({ t, d })
-      else if (d.state === 'doneToday') done.push({ t, d })
+      else if (d.state === 'doneToday' || d.state === 'skippedToday') done.push({ t, d })
       else if (d.state === 'someday' && t.category !== 'chore') ideas.push(t)
     }
     due.sort((a, b) => {
@@ -40,6 +41,20 @@ export function Today(props: { now: number; syncBadge: ReactNode }) {
   const weekday = date.toLocaleDateString(undefined, { weekday: 'long' })
   const monthDay = date.toLocaleDateString(undefined, { month: 'long', day: 'numeric' })
   const totalMin = due.reduce((s, x) => s + x.t.minutes, 0)
+  const doneCount = done.filter((x) => x.d.state === 'doneToday').length
+
+  // Cleared the whole list just now (not on app open)? Big moment.
+  const prevDue = useRef<number | null>(null)
+  const [cleared, setCleared] = useState(false)
+  useEffect(() => {
+    if (!tasks) return
+    const prev = prevDue.current
+    prevDue.current = due.length
+    if (prev && due.length === 0 && Date.now() - lastCelebration < 4000) {
+      celebrateCleared()
+      setCleared(true)
+    }
+  }, [due.length, tasks])
 
   if (!tasks) return <div className="screen" />
 
@@ -63,7 +78,9 @@ export function Today(props: { now: number; syncBadge: ReactNode }) {
           <span className="summary-l">estimated</span>
         </div>
         <div className="summary-stat">
-          <span className="summary-n">{done.length}</span>
+          <span className={`summary-n ${doneCount ? 'bump' : ''}`} key={doneCount}>
+            {doneCount}
+          </span>
           <span className="summary-l">done</span>
         </div>
       </section>
@@ -78,9 +95,10 @@ export function Today(props: { now: number; syncBadge: ReactNode }) {
           </ul>
         </section>
       ) : (
-        <section className="all-clear">
-          <p className="all-clear-title">Chores are clear for today.</p>
-          <p className="muted">Want something fun or meaningful instead?</p>
+        <section className={`all-clear ${cleared ? 'is-cleared' : ''}`}>
+          {cleared && <p className="all-clear-badge">List cleared!</p>}
+          <p className="all-clear-title">{cleared ? 'You did everything due today.' : 'Chores are clear for today.'}</p>
+          <p className="muted">Want something fun or meaningful too?</p>
         </section>
       )}
 

@@ -14,6 +14,17 @@ Free to run: GitHub Pages hosting + Supabase free tier. No paid APIs.
 - Offline-first (IndexedDB) with Supabase sync and email sign-in (magic link or 6-digit code)
 - Light / dark / system theme, optional dark-in-the-evening; "new day starts at" setting (default 4am)
 - Seed data from the spec (chains, anchors and subtasks arrive in Phase 3)
+- **Not needed**: marks a repeating task as not needing doing yet; restarts its schedule with no
+  credit and no penalty. After 3 in a row, the task suggests a less frequent schedule.
+- Completion feel: particle burst, synthesized chime (no audio files), vibration, a combo that rises
+  in pitch when you finish things back-to-back, and a "List cleared!" moment. Sound can be turned off.
+
+## Roadmap decisions (agreed after Phase 1)
+
+- **Phase 2** adds a week/calendar view where tasks can be dragged to any day, alongside
+  "What should I do?", Start Mode, "What's in the way?" and push-to-tomorrow.
+- **Phase 3** shows each chain/routine as a skill-tree-style map: steps are nodes that light up as
+  they're completed, with the next node glowing.
 
 ## Develop
 

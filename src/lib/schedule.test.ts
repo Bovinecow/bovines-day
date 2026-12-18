@@ -74,3 +74,21 @@ describe('one-time and someday', () => {
     expect(dueState(task({ type: 'someday' }), '2026-12-17', 0).state).toBe('someday')
   })
 })
+
+describe('not needed (skip)', () => {
+  const t = task({ schedule: { kind: 'interval', every: 3 }, lastDone: at('2026-12-10') })
+  it('shows as skipped today', () => {
+    expect(dueState({ ...t, lastSkipped: at('2026-12-17') }, '2026-12-17', 0).state).toBe('skippedToday')
+  })
+  it('restarts an interval from the skip day', () => {
+    expect(dueState({ ...t, lastSkipped: at('2026-12-17') }, '2026-12-19', 0)).toEqual({ state: 'later', next: '2026-12-20' })
+    expect(dueState({ ...t, lastSkipped: at('2026-12-17') }, '2026-12-20', 0)).toEqual({ state: 'due', overdueDays: 0 })
+  })
+  it('covers a missed weekday', () => {
+    const w = task({ schedule: { kind: 'days', days: [3] }, lastSkipped: at('2026-12-16') }) // skipped Wed
+    expect(dueState(w, '2026-12-17', 0).state).toBe('later')
+  })
+  it('done today wins over skipped today', () => {
+    expect(dueState({ ...t, lastSkipped: at('2026-12-17', 9), lastDone: at('2026-12-17', 10) }, '2026-12-17', 0).state).toBe('doneToday')
+  })
+})

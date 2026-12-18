@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { IconCloud, IconGear, IconList, IconSun } from './components/Icons'
 import { UIContext, type UI } from './components/ui'
+import { setSoundEnabled } from './lib/celebrate'
 import { blankTask, useSettings } from './lib/store'
 import { useSyncState } from './lib/sync'
 import { useApplyTheme, useNow } from './lib/theme'
@@ -20,6 +21,7 @@ interface Toast {
 export default function App() {
   const settings = useSettings()
   useApplyTheme(settings)
+  useEffect(() => setSoundEnabled(settings.sound), [settings.sound])
   const now = useNow()
   const [tab, setTab] = useState<Tab>('today')
   const [editing, setEditing] = useState<{ task: Task; isNew: boolean } | null>(null)

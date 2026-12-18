@@ -1,35 +1,54 @@
-import { useState } from 'react'
+import { useRef, useState, type MouseEvent } from 'react'
+import { acknowledgeSkip, celebrateDone, celebrateSome } from '../lib/celebrate'
 import type { DueState } from '../lib/schedule'
 import { relativeDay, scheduleLabel } from '../lib/schedule'
-import { completeTask, uncompleteTask, undoCompletion } from '../lib/store'
+import { completeTask, saveTask, skipTask, uncompleteTask, undoCompletion } from '../lib/store'
 import type { Task } from '../lib/types'
 import { IconCheck, IconClock, IconFoot } from './Icons'
 import { ProgressBar, useUI } from './ui'
 
 const FRICTION_LABEL = { easy: 'easy start', meh: 'meh', dread: 'dread' } as const
+const COMBO_WORDS = ['', 'Nice!', 'On a roll!', 'Combo ×3!', 'Unstoppable ×4!', 'Machine ×5!', '×6!', '×7!', 'Legendary ×8!']
+
+/** After this many "not needed" in a row, suggest a less frequent schedule. */
+export const SKIP_HINT_AFTER = 3
 
 export function TaskRow(props: { task: Task; due: DueState; today: string; partialToday?: number; showSchedule?: boolean }) {
   const { task: t, due } = props
   const ui = useUI()
   const [open, setOpen] = useState(false)
-  const [pop, setPop] = useState(false)
+  const [finishing, setFinishing] = useState(false)
+  const checkRef = useRef<HTMLButtonElement>(null)
   const done = due.state === 'doneToday' || due.state === 'finished'
+  const skipped = due.state === 'skippedToday'
+  const canSkip = t.type === 'recurring' && (due.state === 'due' || due.state === 'waiting')
 
   async function toggle() {
-    if (done) {
+    if (finishing) return
+    if (done || skipped) {
       await uncompleteTask(t.id)
       return
     }
-    setPop(true)
-    setTimeout(() => setPop(false), 600)
-    if (navigator.vibrate) navigator.vibrate(15)
+    // Play the moment first, then let the task move down to "Done".
+    setFinishing(true)
+    const level = celebrateDone(checkRef.current, t.category)
+    await new Promise((r) => setTimeout(r, 520))
     const cid = await completeTask(t.id)
-    if (cid) ui.toast(`Done: ${t.title}`, () => void undoCompletion(cid))
+    setFinishing(false)
+    const cheer = COMBO_WORDS[Math.min(level, COMBO_WORDS.length - 1)]
+    if (cid) ui.toast(`${cheer ? cheer + ' ' : ''}Done: ${t.title}`, () => void undoCompletion(cid))
   }
 
-  async function didSome() {
+  async function didSome(e: MouseEvent<HTMLButtonElement>) {
+    celebrateSome(e.currentTarget, t.category)
     const cid = await completeTask(t.id, { partial: true })
     if (cid) ui.toast(`Progress logged: ${t.title}`, () => void undoCompletion(cid))
+  }
+
+  async function notNeeded() {
+    acknowledgeSkip()
+    const cid = await skipTask(t.id)
+    if (cid) ui.toast(`Not needed today: ${t.title}`, () => void undoCompletion(cid))
   }
 
   const meta: string[] = []
@@ -39,18 +58,22 @@ export function TaskRow(props: { task: Task; due: DueState; today: string; parti
     if (due.state === 'waiting') meta.push(t.dayPref === 'weekends' ? 'waiting for the weekend' : 'waiting for a weekday')
   }
   if (due.state === 'later') meta.push(`due ${relativeDay(due.next, props.today)}`)
+  if (skipped) meta.push('not needed today')
+
+  const showHint = t.type === 'recurring' && (t.skipStreak ?? 0) >= SKIP_HINT_AFTER
 
   return (
-    <li className={`task ${done ? 'is-done' : ''} cat-${t.category} ${open ? 'is-open' : ''}`}>
+    <li className={`task ${done ? 'is-done' : ''} ${skipped ? 'is-skipped' : ''} ${finishing ? 'is-finishing' : ''} cat-${t.category} ${open ? 'is-open' : ''}`}>
       <div className="task-main">
         <button
-            className={`check ${pop ? 'pop' : ''}`}
-            onClick={toggle}
-            aria-label={done ? `Mark ${t.title} not done` : `Mark ${t.title} done`}
-            aria-pressed={done}
-          >
-            <IconCheck />
-          </button>
+          ref={checkRef}
+          className={`check ${finishing ? 'pop' : ''}`}
+          onClick={toggle}
+          aria-label={done || skipped ? `Undo ${t.title}` : `Mark ${t.title} done`}
+          aria-pressed={done}
+        >
+          <IconCheck />
+        </button>
         <button className="task-body" onClick={() => setOpen((o) => !o)} aria-expanded={open}>
           <span className="task-title">{t.title}</span>
           <span className="task-meta">
@@ -75,6 +98,9 @@ export function TaskRow(props: { task: Task; due: DueState; today: string; parti
           ) : null}
         </button>
       </div>
+
+      {showHint && <ScheduleHint task={t} />}
+
       {open && (
         <div className="task-more">
           {t.firstStep && (
@@ -88,6 +114,11 @@ export function TaskRow(props: { task: Task; due: DueState; today: string; parti
                 Did some
               </button>
             )}
+            {canSkip && (
+              <button className="btn btn-soft" onClick={notNeeded} title="Doesn't need doing yet: restarts its schedule, no credit">
+                Not needed
+              </button>
+            )}
             <button className="btn btn-ghost" onClick={() => ui.editTask(t)}>
               Edit
             </button>
@@ -95,5 +126,41 @@ export function TaskRow(props: { task: Task; due: DueState; today: string; parti
         </div>
       )}
     </li>
+  )
+}
+
+/** "Not needed" several times in a row → offer a less frequent schedule. */
+function ScheduleHint({ task: t }: { task: Task }) {
+  const ui = useUI()
+  const s = t.schedule
+  const suggested = s?.kind === 'interval' ? Math.max(s.every + 1, Math.round(s.every * 1.5)) : undefined
+  const reset = () => saveTask({ ...t, skipStreak: 0 })
+  return (
+    <div className="hint">
+      <p>
+        Marked <b>not needed</b> {t.skipStreak}× in a row.{' '}
+        {suggested ? `Try every ${suggested} days instead of ${s!.kind === 'interval' ? s!.every : ''}?` : 'Maybe it needs fewer days?'}
+      </p>
+      <div className="hint-actions">
+        {suggested ? (
+          <button
+            className="btn btn-primary btn-sm"
+            onClick={async () => {
+              await saveTask({ ...t, schedule: { kind: 'interval', every: suggested }, skipStreak: 0 })
+              ui.toast(`${t.title}: now every ${suggested} days`)
+            }}
+          >
+            Every {suggested} days
+          </button>
+        ) : (
+          <button className="btn btn-primary btn-sm" onClick={() => ui.editTask(t)}>
+            Change schedule
+          </button>
+        )}
+        <button className="btn btn-ghost btn-sm" onClick={reset}>
+          Keep as is
+        </button>
+      </div>
+    </div>
   )
 }
