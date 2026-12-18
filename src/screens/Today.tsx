@@ -4,7 +4,7 @@ import { TaskRow } from '../components/TaskRow'
 import { IconPlus } from '../components/Icons'
 import { useUI } from '../components/ui'
 import { dayKey, dueState, type DueState } from '../lib/schedule'
-import { usePartialCounts, useSettings, useTasks } from '../lib/store'
+import { piecesByParent, usePartialCounts, useSettings, useTasks } from '../lib/store'
 import type { Task } from '../lib/types'
 
 const FRICTION_ORDER = { easy: 0, meh: 1, dread: 2 }
@@ -15,6 +15,7 @@ export function Today(props: { now: number; syncBadge: ReactNode }) {
   const ui = useUI()
   const today = dayKey(props.now, settings.dayStartHour)
   const partials = usePartialCounts(today)
+  const pieces = useMemo(() => piecesByParent(tasks ?? []), [tasks])
 
   const { due, done, ideas } = useMemo(() => {
     const due: { t: Task; d: DueState }[] = []
@@ -68,6 +69,11 @@ export function Today(props: { now: number; syncBadge: ReactNode }) {
         {props.syncBadge}
       </header>
 
+      <button className="whatnow-btn" onClick={() => ui.whatNow()}>
+        <span className="whatnow-label">What should I do?</span>
+        <span className="whatnow-sub">One tiny step, right now</span>
+      </button>
+
       <section className="summary">
         <div className="summary-stat">
           <span className="summary-n">{due.length}</span>
@@ -90,7 +96,7 @@ export function Today(props: { now: number; syncBadge: ReactNode }) {
           <h2 className="section-title">Today</h2>
           <ul className="task-list">
             {due.map(({ t, d }) => (
-              <TaskRow key={t.id} task={t} due={d} today={today} partialToday={partials.get(t.id)} />
+              <TaskRow key={t.id} task={t} due={d} today={today} pieces={pieces.get(t.id)} partialToday={partials.get(t.id)} />
             ))}
           </ul>
         </section>
@@ -118,7 +124,7 @@ export function Today(props: { now: number; syncBadge: ReactNode }) {
           <h2 className="section-title">Done today</h2>
           <ul className="task-list">
             {done.map(({ t, d }) => (
-              <TaskRow key={t.id} task={t} due={d} today={today} />
+              <TaskRow key={t.id} task={t} due={d} today={today} pieces={pieces.get(t.id)} />
             ))}
           </ul>
         </section>

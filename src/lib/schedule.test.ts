@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addDays, dayKey, diffDays, dueState } from './schedule'
+import { addDays, dayKey, diffDays, dueState, occurrences } from './schedule'
 import type { Task } from './types'
 
 const at = (key: string, hour = 12) => new Date(`${key}T${String(hour).padStart(2, '0')}:00:00`).getTime()
@@ -90,5 +90,37 @@ describe('not needed (skip)', () => {
   })
   it('done today wins over skipped today', () => {
     expect(dueState({ ...t, lastSkipped: at('2026-12-17', 9), lastDone: at('2026-12-17', 10) }, '2026-12-17', 0).state).toBe('doneToday')
+  })
+})
+
+describe('planned day (push / move)', () => {
+  const t = task({ schedule: { kind: 'interval', every: 7 }, lastDone: at('2026-12-15') })
+  it('moving earlier makes it due that day', () => {
+    expect(dueState({ ...t, snoozeUntil: '2026-12-17' }, '2026-12-17', 0)).toEqual({ state: 'due', overdueDays: 0 })
+  })
+  it('pushed tasks wait, then become due', () => {
+    const p = task({ snoozeUntil: '2026-12-18' })
+    expect(dueState(p, '2026-12-17', 0)).toEqual({ state: 'later', next: '2026-12-18' })
+    expect(dueState(p, '2026-12-19', 0)).toEqual({ state: 'due', overdueDays: 1 })
+  })
+})
+
+describe('week occurrences', () => {
+  it('projects an interval through the week', () => {
+    const t = task({ schedule: { kind: 'interval', every: 2 }, lastDone: at('2026-12-16') })
+    expect(occurrences(t, '2026-12-17', 0).map((o) => o.day)).toEqual(['2026-12-18', '2026-12-20', '2026-12-22'])
+  })
+  it('puts due tasks on today and respects weekend preference', () => {
+    const t = task({ schedule: { kind: 'interval', every: 7 }, dayPref: 'weekends' })
+    expect(occurrences(t, '2026-12-17', 0)[0].day).toBe('2026-12-19') // Thu → Sat
+  })
+  it('projects weekday schedules', () => {
+    const t = task({ schedule: { kind: 'days', days: [1, 3, 5] }, lastDone: at('2026-12-16') })
+    expect(occurrences(t, '2026-12-17', 0).map((o) => o.day)).toEqual(['2026-12-18', '2026-12-21', '2026-12-23'])
+  })
+  it('one-time tasks appear once; done-today recurring moves to the next', () => {
+    expect(occurrences(task({ type: 'one_time' }), '2026-12-17', 0)).toHaveLength(1)
+    const d = task({ schedule: { kind: 'interval', every: 1 }, lastDone: at('2026-12-17') })
+    expect(occurrences(d, '2026-12-17', 0)[0].day).toBe('2026-12-18')
   })
 })

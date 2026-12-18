@@ -2,7 +2,7 @@ import { useRef, useState, type MouseEvent } from 'react'
 import { acknowledgeSkip, celebrateDone, celebrateSome } from '../lib/celebrate'
 import type { DueState } from '../lib/schedule'
 import { relativeDay, scheduleLabel } from '../lib/schedule'
-import { completeTask, saveTask, skipTask, uncompleteTask, undoCompletion } from '../lib/store'
+import { completeTask, pushTask, restoreTask, saveTask, skipTask, uncompleteTask, undoCompletion, useSettings } from '../lib/store'
 import type { Task } from '../lib/types'
 import { IconCheck, IconClock, IconFoot } from './Icons'
 import { ProgressBar, useUI } from './ui'
@@ -13,9 +13,17 @@ const COMBO_WORDS = ['', 'Nice!', 'On a roll!', 'Combo ×3!', 'Unstoppable ×4!'
 /** After this many "not needed" in a row, suggest a less frequent schedule. */
 export const SKIP_HINT_AFTER = 3
 
-export function TaskRow(props: { task: Task; due: DueState; today: string; partialToday?: number; showSchedule?: boolean }) {
+export function TaskRow(props: {
+  task: Task
+  due: DueState
+  today: string
+  partialToday?: number
+  showSchedule?: boolean
+  pieces?: Task[]
+}) {
   const { task: t, due } = props
   const ui = useUI()
+  const { pushLimit } = useSettings()
   const [open, setOpen] = useState(false)
   const [finishing, setFinishing] = useState(false)
   const checkRef = useRef<HTMLButtonElement>(null)
@@ -43,6 +51,24 @@ export function TaskRow(props: { task: Task; due: DueState; today: string; parti
     celebrateSome(e.currentTarget, t.category)
     const cid = await completeTask(t.id, { partial: true })
     if (cid) ui.toast(`Progress logged: ${t.title}`, () => void undoCompletion(cid))
+  }
+
+  const canPush = t.type !== 'someday' && (due.state === 'due' || due.state === 'waiting')
+  const pushBlocked = (t.pushCount ?? 0) >= pushLimit
+
+  async function push() {
+    if (pushBlocked) return ui.shrink(t)
+    const prev = await pushTask(t.id)
+    if (!prev) return
+    const n = (prev.pushCount ?? 0) + 1
+    const left = pushLimit - n
+    const msg =
+      left > 1
+        ? `Pushed to tomorrow (${n} of ${pushLimit}).`
+        : left === 1
+          ? `Pushed again (${n} of ${pushLimit}). One more and it has to shrink.`
+          : `Pushed ${n} of ${pushLimit}. Next time: shrink it or let it go.`
+    ui.toast(msg, () => void restoreTask(prev))
   }
 
   async function notNeeded() {
@@ -87,6 +113,9 @@ export function TaskRow(props: { task: Task; due: DueState; today: string; parti
               </span>
             ))}
             {!!props.partialToday && <span>did some ×{props.partialToday}</span>}
+            {(t.pushCount ?? 0) > 0 && !done && (
+              <span className={`pushed ${pushBlocked ? 'is-max' : ''}`}>pushed {t.pushCount}×</span>
+            )}
           </span>
           {t.projectTarget ? (
             <span className="task-project">
@@ -101,6 +130,8 @@ export function TaskRow(props: { task: Task; due: DueState; today: string; parti
 
       {showHint && <ScheduleHint task={t} />}
 
+      {!!props.pieces?.length && !done && <Pieces pieces={props.pieces} />}
+
       {open && (
         <div className="task-more">
           {t.firstStep && (
@@ -109,6 +140,16 @@ export function TaskRow(props: { task: Task; due: DueState; today: string; parti
             </p>
           )}
           <div className="task-actions">
+            {!done && !skipped && (
+              <button className="btn btn-primary" onClick={() => ui.start(t)}>
+                Start
+              </button>
+            )}
+            {canPush && (
+              <button className={`btn ${pushBlocked ? 'btn-warn' : 'btn-soft'}`} onClick={push}>
+                {pushBlocked ? 'Shrink it' : 'Tomorrow'}
+              </button>
+            )}
             {t.completionMode === 'partial_ok' && !done && (
               <button className="btn btn-soft" onClick={didSome}>
                 Did some
@@ -161,6 +202,44 @@ function ScheduleHint({ task: t }: { task: Task }) {
           Keep as is
         </button>
       </div>
+    </div>
+  )
+}
+
+/** Pieces from "shrink it", shown inside the parent. */
+function Pieces({ pieces }: { pieces: Task[] }) {
+  const ui = useUI()
+  const sorted = [...pieces].sort((a, b) => a.createdAt - b.createdAt)
+  const doneN = sorted.filter((p) => p.completedAt).length
+  const next = sorted.find((p) => !p.completedAt)
+  return (
+    <div className="pieces">
+      <div className="pieces-head">
+        <span>
+          Pieces: {doneN} of {sorted.length}
+        </span>
+        {next && (
+          <button className="btn btn-primary btn-sm" onClick={() => ui.start(next)}>
+            Start next piece
+          </button>
+        )}
+      </div>
+      <ul>
+        {sorted.map((p) => (
+          <li key={p.id} className={p.completedAt ? 'is-done' : ''}>
+            <button
+              className="piece-check"
+              aria-label={p.completedAt ? `Undo ${p.title}` : `Mark ${p.title} done`}
+              onClick={async (e) => {
+                if (p.completedAt) return uncompleteTask(p.id)
+                celebrateSome(e.currentTarget, p.category)
+                await completeTask(p.id)
+              }}
+            />
+            <span>{p.title}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }

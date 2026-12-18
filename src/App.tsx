@@ -1,21 +1,29 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { IconCloud, IconGear, IconList, IconSun } from './components/Icons'
+import { IconCalendar, IconCloud, IconGear, IconList, IconSun } from './components/Icons'
 import { UIContext, type UI } from './components/ui'
 import { setSoundEnabled } from './lib/celebrate'
 import { blankTask, useSettings } from './lib/store'
 import { useSyncState } from './lib/sync'
 import { useApplyTheme, useNow } from './lib/theme'
-import type { Task } from './lib/types'
+import type { Feeling, Task } from './lib/types'
 import { Settings } from './screens/Settings'
+import { ShrinkSheet } from './screens/ShrinkSheet'
+import { StartMode } from './screens/StartMode'
 import { TaskEditor } from './screens/TaskEditor'
 import { Tasks } from './screens/Tasks'
 import { Today } from './screens/Today'
+import { Week } from './screens/Week'
+import { WhatNow } from './screens/WhatNow'
 
-type Tab = 'today' | 'tasks' | 'settings'
+type Tab = 'today' | 'week' | 'tasks' | 'settings'
+type Focus =
+  | { kind: 'whatnow'; skipFeeling?: boolean; feeling?: Feeling; key: number }
+  | { kind: 'start'; target: Task | string; feeling?: Feeling; key: number }
 interface Toast {
   id: number
   message: string
   undo?: () => void
+  action?: { label: string; run: () => void }
 }
 
 export default function App() {
@@ -26,18 +34,24 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('today')
   const [editing, setEditing] = useState<{ task: Task; isNew: boolean } | null>(null)
   const [toast, setToast] = useState<Toast | null>(null)
+  const [focus, setFocus] = useState<Focus | null>(null)
+  const [shrinking, setShrinking] = useState<Task | null>(null)
+  const lastFeeling = useRef<Feeling | undefined>(undefined)
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
-  const showToast = useCallback((message: string, undo?: () => void) => {
+  const showToast = useCallback((message: string, undo?: () => void, action?: Toast['action']) => {
     clearTimeout(toastTimer.current)
-    setToast({ id: Date.now(), message, undo })
-    toastTimer.current = setTimeout(() => setToast(null), undo ? 5000 : 2200)
+    setToast({ id: Date.now(), message, undo, action })
+    toastTimer.current = setTimeout(() => setToast(null), action ? 7000 : undo ? 5000 : 2200)
   }, [])
 
   const ui = useMemo<UI>(
     () => ({
       editTask: (t) => setEditing(t === 'new' ? { task: blankTask(), isNew: true } : { task: t, isNew: false }),
       toast: showToast,
+      start: (target) => setFocus({ kind: 'start', target, key: Date.now() }),
+      whatNow: () => setFocus({ kind: 'whatnow', key: Date.now() }),
+      shrink: (t) => setShrinking(t),
     }),
     [showToast],
   )
@@ -50,22 +64,65 @@ export default function App() {
     <UIContext.Provider value={ui}>
       <main className="app">
         {tab === 'today' && <Today now={now} syncBadge={<SyncBadge onClick={() => setTab('settings')} />} />}
+        {tab === 'week' && <Week now={now} />}
         {tab === 'tasks' && <Tasks now={now} />}
         {tab === 'settings' && <Settings />}
       </main>
 
       <nav className="tabbar" aria-label="Main">
         <TabButton active={tab === 'today'} onClick={() => setTab('today')} icon={<IconSun />} label="Today" />
+        <TabButton active={tab === 'week'} onClick={() => setTab('week')} icon={<IconCalendar />} label="Week" />
         <TabButton active={tab === 'tasks'} onClick={() => setTab('tasks')} icon={<IconList />} label="Tasks" />
         <TabButton active={tab === 'settings'} onClick={() => setTab('settings')} icon={<IconGear />} label="Settings" />
       </nav>
 
       {editing && <TaskEditor key={editing.task.id} task={editing.task} isNew={editing.isNew} onClose={() => setEditing(null)} />}
 
+      {shrinking && (
+        <ShrinkSheet
+          task={shrinking}
+          onClose={() => setShrinking(null)}
+          onStartPiece={(t) => setFocus({ kind: 'start', target: t, key: Date.now() })}
+        />
+      )}
+
+      {focus?.kind === 'whatnow' && (
+        <WhatNow
+          key={focus.key}
+          skipFeeling={focus.skipFeeling}
+          feeling={focus.feeling}
+          onClose={() => setFocus(null)}
+          onStart={(target, feeling) => {
+            lastFeeling.current = feeling
+            setFocus({ kind: 'start', target, feeling, key: Date.now() })
+          }}
+        />
+      )}
+      {focus?.kind === 'start' && (
+        <StartMode
+          key={focus.key}
+          target={focus.target}
+          onClose={() => setFocus(null)}
+          onStart={(t) => setFocus({ kind: 'start', target: t, feeling: focus.feeling, key: Date.now() })}
+          onNext={() => setFocus({ kind: 'whatnow', skipFeeling: true, feeling: focus.feeling ?? lastFeeling.current, key: Date.now() })}
+        />
+      )}
+
       <div className="toast-wrap" aria-live="polite">
         {toast && (
           <div className="toast" key={toast.id}>
             <span>{toast.message}</span>
+            {toast.action && (
+              <button
+                className="toast-undo"
+                onClick={() => {
+                  toast.action?.run()
+                  setToast(null)
+                }}
+              >
+                {toast.action.label}
+              </button>
+            )}
             {toast.undo && (
               <button
                 className="toast-undo"

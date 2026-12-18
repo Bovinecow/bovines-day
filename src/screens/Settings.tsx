@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Field, Segmented } from '../components/ui'
-import { saveSettings, useSettings } from '../lib/store'
+import { Field, Segmented, Sheet } from '../components/ui'
+import { newId } from '../lib/db'
+import { saveSettings, useSettings, useTasks } from '../lib/store'
 import { sendLoginEmail, signOut, syncNow, useSyncState, verifyCode } from '../lib/sync'
-import type { ThemeMode } from '../lib/types'
+import type { Barrier, ThemeMode } from '../lib/types'
 
 // Android Chrome fires this when the app can be installed.
 type InstallEvent = Event & { prompt: () => Promise<void> }
@@ -99,6 +100,30 @@ export function Settings() {
       </section>
 
       <section className="card">
+        <h2 className="card-title">Getting started</h2>
+        <NumberRow label="Start Mode timer" unit="min" value={s.timerMinutes} min={1} max={30} onChange={(v) => saveSettings({ timerMinutes: v })} />
+        <NumberRow
+          label="“Nah” re-rolls before “What’s in the way?”"
+          value={s.rerollLimit}
+          min={1}
+          max={10}
+          onChange={(v) => saveSettings({ rerollLimit: v })}
+        />
+        <NumberRow
+          label="Pushes before a task must shrink"
+          value={s.pushLimit}
+          min={1}
+          max={10}
+          onChange={(v) => saveSettings({ pushLimit: v })}
+        />
+      </section>
+
+      <section className="card">
+        <h2 className="card-title">What’s in the way?</h2>
+        <Barriers list={s.barriers} />
+      </section>
+
+      <section className="card">
         <h2 className="card-title">Feel</h2>
         <label className="toggle-row first">
           <span>
@@ -148,7 +173,7 @@ export function Settings() {
         </Field>
       </section>
 
-      <p className="muted center small pad">Bovine’s Day · Phase 1</p>
+      <p className="muted center small pad">Bovine’s Day · Phase 2</p>
     </div>
   )
 }
@@ -249,5 +274,119 @@ function Account() {
       </div>
       {msg && <p className="danger-text">{msg}</p>}
     </form>
+  )
+}
+
+function NumberRow(props: { label: string; unit?: string; value: number; min: number; max: number; onChange: (v: number) => void }) {
+  const set = (v: number) => props.onChange(Math.min(props.max, Math.max(props.min, v)))
+  return (
+    <div className="num-row">
+      <span>{props.label}</span>
+      <span className="stepper">
+        <button type="button" onClick={() => set(props.value - 1)} aria-label={`Less: ${props.label}`}>
+          −
+        </button>
+        <span className="stepper-val">
+          {props.value}
+          {props.unit ? ` ${props.unit}` : ''}
+        </span>
+        <button type="button" onClick={() => set(props.value + 1)} aria-label={`More: ${props.label}`}>
+          +
+        </button>
+      </span>
+    </div>
+  )
+}
+
+function Barriers({ list }: { list: Barrier[] }) {
+  const [editing, setEditing] = useState<Barrier | null>(null)
+  const save = (b: Barrier) => {
+    const exists = list.some((x) => x.id === b.id)
+    void saveSettings({ barriers: exists ? list.map((x) => (x.id === b.id ? b : x)) : [...list, b] })
+    setEditing(null)
+  }
+  const remove = (id: string) => {
+    void saveSettings({ barriers: list.filter((x) => x.id !== id) })
+    setEditing(null)
+  }
+  return (
+    <>
+      <ul className="barrier-list">
+        {list.map((b) => (
+          <li key={b.id}>
+            <button onClick={() => setEditing(b)}>
+              <b>{b.label}</b>
+              <span className="muted small">{b.fix}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      <button className="btn btn-soft" onClick={() => setEditing({ id: newId(), label: '', fix: '', timers: [] })}>
+        Add a barrier
+      </button>
+      {editing && <BarrierEditor barrier={editing} isNew={!list.some((x) => x.id === editing.id)} onSave={save} onDelete={remove} onClose={() => setEditing(null)} />}
+    </>
+  )
+}
+
+function BarrierEditor(props: { barrier: Barrier; isNew: boolean; onSave: (b: Barrier) => void; onDelete: (id: string) => void; onClose: () => void }) {
+  const [b, setB] = useState(props.barrier)
+  const [timers, setTimers] = useState(props.barrier.timers.join(', '))
+  const tasks = useTasks()
+  const parsed = timers
+    .split(/[,\s]+/)
+    .map(Number)
+    .filter((n) => n > 0 && n < 600)
+  return (
+    <Sheet
+      title={props.isNew ? 'New barrier' : 'Edit barrier'}
+      onClose={props.onClose}
+      footer={
+        <>
+          {!props.isNew && (
+            <button className="btn btn-ghost danger-text" onClick={() => props.onDelete(b.id)}>
+              Delete
+            </button>
+          )}
+          <span className="spacer" />
+          <button className="btn btn-primary" disabled={!b.label.trim()} onClick={() => props.onSave({ ...b, label: b.label.trim(), timers: parsed })}>
+            Save
+          </button>
+        </>
+      }
+    >
+      <Field label="What’s in the way">
+        <input className="input" value={b.label} placeholder="e.g. Too cold" onChange={(e) => setB({ ...b, label: e.target.value })} />
+      </Field>
+      <Field label="The fix">
+        <textarea className="input" rows={3} value={b.fix} placeholder="e.g. Put on a hoodie first." onChange={(e) => setB({ ...b, fix: e.target.value })} />
+      </Field>
+      <Field label="Timer buttons" hint="minutes, comma-separated">
+        <input className="input" inputMode="numeric" value={timers} placeholder="e.g. 10 or 20, 90" onChange={(e) => setTimers(e.target.value)} />
+      </Field>
+      <Field label="Also offer">
+        <select
+          className="input"
+          value={b.action === 'smallest' ? 'smallest' : b.action === 'task' ? `task:${b.taskId}` : ''}
+          onChange={(e) => {
+            const v = e.target.value
+            if (v === 'smallest') setB({ ...b, action: 'smallest', taskId: undefined })
+            else if (v.startsWith('task:')) setB({ ...b, action: 'task', taskId: v.slice(5) })
+            else setB({ ...b, action: undefined, taskId: undefined })
+          }}
+        >
+          <option value="">Nothing else</option>
+          <option value="smallest">The single smallest thing</option>
+          {(tasks ?? [])
+            .filter((t) => !t.parentId)
+            .sort((a, z) => a.title.localeCompare(z.title))
+            .map((t) => (
+              <option key={t.id} value={`task:${t.id}`}>
+                Start a task: {t.title}
+              </option>
+            ))}
+        </select>
+      </Field>
+    </Sheet>
   )
 }

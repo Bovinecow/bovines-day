@@ -34,8 +34,8 @@ export interface Task extends SyncMeta {
   parentId?: string // subtasks (Phase 3)
   projectDone?: number // big-project progress (Phase 3)
   projectTarget?: number
-  pushCount: number // Phase 2
-  snoozeUntil?: string // day key; hidden until then (Phase 2 push-to-tomorrow)
+  pushCount: number // times pushed/moved later since last done
+  snoozeUntil?: string // planned day (push to tomorrow / moved in Week): due exactly then, overriding the schedule
   lastDone?: number // ms timestamp of last full completion
   lastSkipped?: number // last time marked "not needed" (restarts the schedule, no credit)
   skipStreak?: number // "not needed" in a row; a hint that the schedule is too frequent
@@ -51,8 +51,33 @@ export interface Completion extends SyncMeta {
   skipped?: boolean // "not needed": resets the schedule, earns nothing
   prevLastSkipped?: number
   prevSkipStreak?: number
-  oneMoreRound?: boolean // Phase 2
+  oneMoreRound?: boolean // said yes to "one more round" in Start Mode (extra reward credit later)
+  started?: boolean // stopped after the timer: still a win
   prevLastDone?: number // to restore on undo
+  prevPushCount?: number
+  prevSnoozeUntil?: string
+}
+
+export type Feeling = 'low' | 'okay' | 'good'
+
+/** One "What should I do?" request. */
+export interface Checkin extends SyncMeta {
+  at: number
+  day: string
+  feeling?: Feeling
+  rerolls: number
+  outcome?: 'started' | 'barrier' | 'closed'
+  taskId?: string
+  barrier?: string
+}
+
+export interface Barrier {
+  id: string
+  label: string
+  fix: string
+  timers: number[] // minutes; offered as timer buttons
+  action?: 'smallest' | 'task'
+  taskId?: string // for action 'task'
 }
 
 export type ThemeMode = 'system' | 'light' | 'dark'
@@ -68,6 +93,7 @@ export interface Settings extends SyncMeta {
   rerollLimit: number
   pushLimit: number
   sound: boolean
+  barriers: Barrier[]
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -82,4 +108,11 @@ export const DEFAULT_SETTINGS: Settings = {
   rerollLimit: 3,
   pushLimit: 3,
   sound: true,
+  barriers: [
+    { id: 'exhausted', label: 'Exhausted', fix: 'Take a nap. Pick a length, lie down, and the timer will wake you.', timers: [20, 90] },
+    { id: 'energy', label: 'Pent-up emotion or energy', fix: 'Take your pre-workout, then head to the gym.', timers: [], action: 'task', taskId: 'seed-gym' },
+    { id: 'hungry', label: 'Hungry', fix: 'Eat something first. Then come back for one small thing.', timers: [] },
+    { id: 'overwhelmed', label: 'Overwhelmed', fix: 'Forget the list. Here is the single smallest thing:', timers: [], action: 'smallest' },
+    { id: 'phone', label: 'Stuck on my phone', fix: 'Put your phone in another room for 10 minutes. It will buzz when time is up.', timers: [10] },
+  ],
 }

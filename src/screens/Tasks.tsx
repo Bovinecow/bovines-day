@@ -3,7 +3,7 @@ import { IconPlus } from '../components/Icons'
 import { TaskRow } from '../components/TaskRow'
 import { useUI } from '../components/ui'
 import { dayKey, dueState, type DueState } from '../lib/schedule'
-import { useSettings, useTasks } from '../lib/store'
+import { piecesByParent, useSettings, useTasks } from '../lib/store'
 import type { Task } from '../lib/types'
 
 type Filter = 'all' | 'chore' | 'fun' | 'growth' | 'due'
@@ -24,6 +24,7 @@ export function Tasks(props: { now: number }) {
   const [filter, setFilter] = useState<Filter>('all')
   const [showFinished, setShowFinished] = useState(false)
   const today = dayKey(props.now, settings.dayStartHour)
+  const pieces = useMemo(() => piecesByParent(tasks ?? []), [tasks])
 
   const groups = useMemo(() => {
     const g = { due: [] as Row[], later: [] as Row[], someday: [] as Row[], finished: [] as Row[] }
@@ -64,11 +65,11 @@ export function Tasks(props: { now: number }) {
 
       {empty && <p className="muted center pad">Nothing here yet. Tap + to add one.</p>}
 
-      <Group title="Due now" rows={groups.due} today={today} />
+      <Group title="Due now" rows={groups.due} today={today} pieces={pieces} />
       {filter !== 'due' && (
         <>
-          <Group title="Coming up" rows={groups.later} today={today} />
-          <Group title="Someday" rows={groups.someday} today={today} />
+          <Group title="Coming up" rows={groups.later} today={today} pieces={pieces} />
+          <Group title="Someday" rows={groups.someday} today={today} pieces={pieces} />
           {groups.finished.length > 0 && (
             <section>
               <button className="section-title section-toggle" onClick={() => setShowFinished((s) => !s)} aria-expanded={showFinished}>
@@ -77,7 +78,7 @@ export function Tasks(props: { now: number }) {
               {showFinished && (
                 <ul className="task-list">
                   {groups.finished.map(({ t, d }) => (
-                    <TaskRow key={t.id} task={t} due={d} today={today} showSchedule />
+                    <TaskRow key={t.id} task={t} due={d} today={today} pieces={pieces.get(t.id)} showSchedule />
                   ))}
                 </ul>
               )}
@@ -97,14 +98,14 @@ function nextOf(d: DueState) {
   return d.state === 'later' ? d.next : ''
 }
 
-function Group(props: { title: string; rows: Row[]; today: string }) {
+function Group(props: { title: string; rows: Row[]; today: string; pieces: Map<string, Task[]> }) {
   if (!props.rows.length) return null
   return (
     <section>
       <h2 className="section-title">{props.title}</h2>
       <ul className="task-list">
         {props.rows.map(({ t, d }) => (
-          <TaskRow key={t.id} task={t} due={d} today={props.today} showSchedule />
+          <TaskRow key={t.id} task={t} due={d} today={props.today} pieces={props.pieces.get(t.id)} showSchedule />
         ))}
       </ul>
     </section>

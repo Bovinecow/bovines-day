@@ -50,15 +50,17 @@ export type DueState =
   | { state: 'someday' }
 
 export function dueState(task: Task, today: string, dayStartHour: number): DueState {
-  if (task.snoozeUntil && task.snoozeUntil > today && !task.completedAt) {
-    return { state: 'later', next: task.snoozeUntil }
-  }
-
   const lastKey = task.lastDone != null ? dayKey(task.lastDone, dayStartHour) : undefined
   const skipKey = task.lastSkipped != null ? dayKey(task.lastSkipped, dayStartHour) : undefined
   // The schedule restarts from whichever is later: done or "not needed".
   const baseKey = skipKey && (!lastKey || skipKey > lastKey) ? skipKey : lastKey
   if (task.type === 'someday') return lastKey === today ? { state: 'doneToday' } : { state: 'someday' }
+
+  // A planned day (pushed, or moved in the Week view) overrides the schedule until done.
+  if (task.snoozeUntil && !task.completedAt) {
+    if (task.snoozeUntil > today) return { state: 'later', next: task.snoozeUntil }
+    if (lastKey !== today && skipKey !== today) return { state: 'due', overdueDays: diffDays(task.snoozeUntil, today) }
+  }
 
   if (task.type === 'one_time') {
     if (task.completedAt) {
@@ -137,4 +139,59 @@ export function sinceLabel(ts: number | undefined, today: string, dayStartHour: 
   if (n <= 0) return 'done today'
   if (n === 1) return 'done yesterday'
   return `done ${n} days ago`
+}
+
+function nextPrefDay(pref: DayPref, from: string): string {
+  let k = from
+  for (let i = 0; i < 7 && !prefMatches(pref, k); i++) k = addDays(k, 1)
+  return k
+}
+
+export interface Occurrence {
+  day: string
+  first: boolean // the next real occurrence (movable); later ones are projections
+  overdueDays: number
+}
+
+/**
+ * Days in [today, today+days) on which a task is expected, assuming each
+ * occurrence gets done on its day. Used by the Week view.
+ */
+export function occurrences(task: Task, today: string, dayStartHour: number, days = 7): Occurrence[] {
+  const end = addDays(today, days)
+  const d = dueState(task, today, dayStartHour)
+  let first: string | undefined
+  let overdue = 0
+  if (d.state === 'due') {
+    first = today
+    overdue = d.overdueDays
+  } else if (d.state === 'waiting') {
+    first = nextPrefDay(task.dayPref, today)
+    overdue = d.overdueDays
+  } else if (d.state === 'later') {
+    first = task.snoozeUntil === d.next ? d.next : nextPrefDay(task.dayPref, d.next)
+  } else if ((d.state === 'doneToday' || d.state === 'skippedToday') && task.type === 'recurring') {
+    const after = dueState({ ...task, snoozeUntil: undefined }, addDays(today, 1), dayStartHour)
+    if (after.state === 'later') first = nextPrefDay(task.dayPref, after.next)
+    else if (after.state === 'due' || after.state === 'waiting') first = nextPrefDay(task.dayPref, addDays(today, 1))
+  }
+  const out: Occurrence[] = []
+  if (!first || first >= end) return out
+  out.push({ day: first, first: true, overdueDays: overdue })
+  if (task.type !== 'recurring') return out
+  const s = task.schedule ?? { kind: 'interval' as const, every: 1 }
+  let cur = first
+  for (let guard = 0; guard < days; guard++) {
+    let next: string
+    if (s.kind === 'interval') next = nextPrefDay(task.dayPref, addDays(cur, Math.max(1, s.every)))
+    else {
+      next = addDays(cur, 1)
+      const set = s.days.length ? s.days : [0, 1, 2, 3, 4, 5, 6]
+      while (!set.includes(weekday(next))) next = addDays(next, 1)
+    }
+    if (next >= end) break
+    out.push({ day: next, first: false, overdueDays: 0 })
+    cur = next
+  }
+  return out
 }

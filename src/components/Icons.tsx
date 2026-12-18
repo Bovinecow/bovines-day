@@ -64,3 +64,9 @@ export const IconCloud = (p: SVGProps<SVGSVGElement>) => (
     <path d="M7 18h10a4 4 0 0 0 .6-8A6 6 0 0 0 6.2 10.5 3.8 3.8 0 0 0 7 18z" />
   </svg>
 )
+export const IconCalendar = (p: SVGProps<SVGSVGElement>) => (
+  <svg {...base(p)}>
+    <rect x="3.5" y="5" width="17" height="15" rx="3" />
+    <path d="M3.5 10h17M8 3v4M16 3v4" />
+  </svg>
+)

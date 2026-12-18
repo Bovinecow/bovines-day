@@ -1,8 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, newId } from './db'
-import { dayKey } from './schedule'
+import { addDays, dayKey } from './schedule'
 import { requestSync } from './sync'
-import { DEFAULT_SETTINGS, type Completion, type Settings, type Task } from './types'
+import { DEFAULT_SETTINGS, type Checkin, type Completion, type Feeling, type Settings, type Task } from './types'
 
 // All writes go through here: stamp updatedAt, mark dirty, then ask for a sync.
 
@@ -57,7 +57,10 @@ export async function deleteTask(id: string) {
 }
 
 /** Marks a task done (or "did some" when partial). Returns the completion id for undo. */
-export async function completeTask(taskId: string, opts: { partial?: boolean } = {}): Promise<string | undefined> {
+export async function completeTask(
+  taskId: string,
+  opts: { partial?: boolean; oneMoreRound?: boolean; started?: boolean } = {},
+): Promise<string | undefined> {
   const { dayStartHour } = await getSettings()
   const now = Date.now()
   const id = newId()
@@ -71,16 +74,23 @@ export async function completeTask(taskId: string, opts: { partial?: boolean } =
       at: now,
       day: dayKey(now, dayStartHour),
       partial: !!opts.partial,
+      oneMoreRound: opts.oneMoreRound || undefined,
+      started: opts.started || undefined,
       prevLastDone: t.lastDone,
       prevSkipStreak: t.skipStreak,
+      prevPushCount: t.pushCount,
+      prevSnoozeUntil: t.snoozeUntil,
     }
     await db.completions.put(stamp(c))
     if (opts.partial) {
       if (t.projectTarget) await db.tasks.put(stamp({ ...t, projectDone: Math.min(t.projectTarget, (t.projectDone ?? 0) + 1) }))
     } else {
-      const patch: Partial<Task> = { lastDone: now, snoozeUntil: undefined, skipStreak: 0 }
+      const patch: Partial<Task> = { lastDone: now, snoozeUntil: undefined, skipStreak: 0, pushCount: 0 }
       if (t.type === 'one_time') patch.completedAt = now
       await db.tasks.put(stamp({ ...t, ...patch }))
+      // Pieces from "shrink it" served their purpose once the whole task is done.
+      const pieces = await db.tasks.where('parentId').equals(t.id).toArray()
+      for (const p of pieces) if (!p.deleted && p.type === 'one_time') await db.tasks.put(stamp({ ...p, deleted: true }))
     }
   })
   requestSync()
@@ -102,7 +112,16 @@ export async function undoCompletion(completionId: string) {
       if (t.projectTarget) await db.tasks.put(stamp({ ...t, projectDone: Math.max(0, (t.projectDone ?? 0) - 1) }))
       return
     }
-    await db.tasks.put(stamp({ ...t, lastDone: c.prevLastDone, completedAt: undefined, skipStreak: c.prevSkipStreak ?? t.skipStreak }))
+    await db.tasks.put(
+      stamp({
+        ...t,
+        lastDone: c.prevLastDone,
+        completedAt: undefined,
+        skipStreak: c.prevSkipStreak ?? t.skipStreak,
+        pushCount: c.prevPushCount ?? t.pushCount,
+        snoozeUntil: c.prevSnoozeUntil,
+      }),
+    )
   })
   requestSync()
 }
@@ -155,4 +174,90 @@ export function usePartialCounts(day: string): Map<string, number> {
     [day],
     new Map(),
   )
+}
+
+// ---------- Pushing & moving ----------
+
+/** Push to tomorrow. Returns the task as it was, for undo. */
+export async function pushTask(taskId: string): Promise<Task | undefined> {
+  const { dayStartHour } = await getSettings()
+  const t = await db.tasks.get(taskId)
+  if (!t) return
+  const tomorrow = addDays(dayKey(Date.now(), dayStartHour), 1)
+  await db.tasks.put(stamp({ ...t, snoozeUntil: tomorrow, pushCount: (t.pushCount ?? 0) + 1 }))
+  requestSync()
+  return t
+}
+
+/** Move a task's next occurrence to a day (Week view). Moving later counts as a push. */
+export async function moveTask(taskId: string, toDay: string, fromDay: string): Promise<Task | undefined> {
+  const t = await db.tasks.get(taskId)
+  if (!t) return
+  const later = toDay > fromDay
+  await db.tasks.put(stamp({ ...t, snoozeUntil: toDay, pushCount: (t.pushCount ?? 0) + (later ? 1 : 0) }))
+  requestSync()
+  return t
+}
+
+/** Put a task back exactly as it was (undo for push / move). */
+export async function restoreTask(prev: Task) {
+  await db.tasks.put(stamp({ ...prev }))
+  requestSync()
+}
+
+/** "Shrink it": split into small one-time pieces. Returns the new pieces, smallest first. */
+export async function shrinkTask(taskId: string, pieceTitles: string[]): Promise<Task[]> {
+  const t = await db.tasks.get(taskId)
+  if (!t) return []
+  const now = Date.now()
+  const pieces: Task[] = pieceTitles
+    .map((s) => s.trim())
+    .filter(Boolean)
+    .map((title, i) => ({
+      ...blankTask(),
+      title,
+      category: t.category,
+      area: t.area,
+      type: 'one_time' as const,
+      schedule: undefined,
+      minutes: i === 0 ? 1 : Math.max(2, Math.round(t.minutes / pieceTitles.length)),
+      friction: 'easy' as const,
+      firstStep: title,
+      parentId: t.id,
+      createdAt: now + i, // keeps their order
+    }))
+  await db.transaction('rw', db.tasks, async () => {
+    for (const p of pieces) await db.tasks.put(stamp(p))
+    await db.tasks.put(stamp({ ...t, pushCount: 0, snoozeUntil: undefined }))
+  })
+  requestSync()
+  return pieces
+}
+
+export function useAllTasksById(): Map<string, Task> {
+  return useLiveQuery(async () => new Map((await db.tasks.toArray()).filter((t) => !t.deleted).map((t) => [t.id, t])), [], new Map())
+}
+
+// ---------- "What should I do?" check-ins ----------
+
+export async function startCheckin(feeling: Feeling | undefined): Promise<string> {
+  const { dayStartHour } = await getSettings()
+  const now = Date.now()
+  const c: Checkin = { id: newId(), updatedAt: 0, at: now, day: dayKey(now, dayStartHour), feeling, rerolls: 0 }
+  await db.checkins.put(stamp(c))
+  requestSync()
+  return c.id
+}
+
+export async function updateCheckin(id: string, patch: Partial<Checkin>) {
+  const c = await db.checkins.get(id)
+  if (!c) return
+  await db.checkins.put(stamp({ ...c, ...patch }))
+  requestSync()
+}
+
+export function piecesByParent(tasks: Task[]): Map<string, Task[]> {
+  const m = new Map<string, Task[]>()
+  for (const t of tasks) if (t.parentId && !t.deleted) m.set(t.parentId, [...(m.get(t.parentId) ?? []), t])
+  return m
 }

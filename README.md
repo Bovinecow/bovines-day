@@ -19,6 +19,21 @@ Free to run: GitHub Pages hosting + Supabase free tier. No paid APIs.
 - Completion feel: particle burst, synthesized chime (no audio files), vibration, a combo that rises
   in pitch when you finish things back-to-back, and a "List cleared!" moment. Sound can be turned off.
 
+## Phase 2 (doing)
+
+- **What should I do?** Optional feeling tap (low / okay / good), then three picks: easiest to start,
+  most overdue, quickest. Low → gentle and short; weekdays lighter; weekends and "good" allow bigger.
+  Fills with fun/growth ideas, or built-in tiny steps, so it's never a dead end. Each request is logged.
+- **Nah** re-rolls (default 3), then **What's in the way?**: editable barriers, each with a fix,
+  optional timer buttons (nap 20/90, phone away 10), "the single smallest thing", or a linked task.
+- **Start Mode**: the tiny first step in big type and a 2-minute timer (screen stays on). When it ends,
+  stopping counts as a win; **One more round?** earns bonus credit (used by rewards in Phase 4).
+- **Push to tomorrow** with a visible push count; at the limit (default 3) it must **shrink** (break into
+  pieces, start the first one now, "Next piece" leads on) or be deleted.
+- **Week view**: the next 7 days with predicted repeats. Drag the handle (or tap) to move a task to any
+  day; moving later counts as a push, and past the limit you're offered "Shrink it".
+- Settings: timer length, re-roll limit, push limit, barriers editor.
+
 ## Roadmap decisions (agreed after Phase 1)
 
 - **Phase 2** adds a week/calendar view where tasks can be dragged to any day, alongside

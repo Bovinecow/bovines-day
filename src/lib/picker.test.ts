@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest'
+import { candidates, pickThree, smallest } from './picker'
+import type { Task } from './types'
+
+const at = (key: string) => new Date(`${key}T12:00:00`).getTime()
+let n = 0
+function task(p: Partial<Task>): Task {
+  return {
+    id: `t${n++}`, updatedAt: 0, title: 'T', category: 'chore', area: 'home', type: 'one_time',
+    dayPref: 'any', minutes: 10, friction: 'meh', firstStep: '', completionMode: 'all_or_nothing',
+    pushCount: 0, createdAt: at('2026-12-01'), ...p,
+  }
+}
+const THU = '2026-12-17'
+const SAT = '2026-12-19'
+
+const easy = task({ title: 'easy', friction: 'easy', minutes: 15 })
+const quick = task({ title: 'quick', friction: 'meh', minutes: 2 })
+const dread = task({ title: 'dread', friction: 'dread', minutes: 30, type: 'recurring', schedule: { kind: 'interval', every: 2 }, lastDone: at('2026-12-10') })
+const big = task({ title: 'big', friction: 'meh', minutes: 90, type: 'recurring', schedule: { kind: 'interval', every: 2 }, lastDone: at('2026-12-12') })
+const idea = task({ title: 'idea', category: 'fun', type: 'someday', minutes: 20, friction: 'easy' })
+const all = [easy, quick, dread, big, idea]
+
+const titles = (feel: Parameters<typeof pickThree>[1], day: string, ex = new Set<string>()) =>
+  pickThree(candidates(all, day, 0), feel, day, ex).map((p) => `${p.kind}:${p.task.title}`)
+
+describe('pickThree', () => {
+  it('gives easiest, most overdue, quickest', () => {
+    expect(titles(undefined, THU)).toEqual(['easiest:easy', 'overdue:dread', 'quickest:quick'])
+  })
+  it('low feeling avoids dread and long tasks', () => {
+    const t = titles('low', THU)
+    expect(t.join()).not.toContain('dread')
+    expect(t.join()).not.toContain('big')
+  })
+  it('weekends put the bigger overdue chore forward when feeling good', () => {
+    expect(titles('good', SAT)[1]).toBe('overdue:dread')
+  })
+  it('re-rolls exclude what was shown and fall back to ideas', () => {
+    const shown = new Set([easy.id, dread.id, quick.id])
+    expect(titles(undefined, THU, shown)).toEqual(['overdue:big', 'idea:idea'])
+  })
+  it('offers shrink pieces instead of their parent', () => {
+    const parent = task({ title: 'parent' })
+    const piece = task({ title: 'piece', parentId: parent.id, minutes: 1, friction: 'easy' })
+    const c = candidates([parent, piece], THU, 0).map((x) => x.task.title)
+    expect(c).toEqual(['piece'])
+  })
+  it('smallest finds the tiniest thing', () => {
+    expect(smallest(candidates(all, THU, 0))?.title).toBe('quick')
+  })
+})

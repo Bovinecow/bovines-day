@@ -4,9 +4,13 @@ import { IconClose } from './Icons'
 
 export interface UI {
   editTask: (task: Task | 'new') => void
-  toast: (message: string, undo?: () => void) => void
+  toast: (message: string, undo?: () => void, action?: { label: string; run: () => void }) => void
+  /** Open Start Mode for a task, or for a built-in tiny step (string). */
+  start: (target: Task | string) => void
+  whatNow: () => void
+  shrink: (task: Task) => void
 }
-export const UIContext = createContext<UI>({ editTask: () => {}, toast: () => {} })
+export const UIContext = createContext<UI>({ editTask: () => {}, toast: () => {}, start: () => {}, whatNow: () => {}, shrink: () => {} })
 export const useUI = () => useContext(UIContext)
 
 export function Segmented<T extends string>(props: {

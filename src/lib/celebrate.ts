@@ -154,3 +154,31 @@ export function celebrateCleared() {
   setTimeout(() => burst(w * 0.25, h * 0.45, colors, 16, 1.6), 180)
   setTimeout(() => burst(w * 0.75, h * 0.45, colors, 16, 1.6), 300)
 }
+
+/** Timer finished: a short bell, repeated until stopped (max ~1 min). Returns a stop function. */
+export function ringAlarm(repeat = true): () => void {
+  let n = 0
+  const ring = () => {
+    if (soundOn) {
+      tone(880, 0, 0.6, 0.14)
+      tone(1318.5, 0.12, 0.7, 0.1)
+      tone(1760, 0.24, 0.8, 0.06, 'triangle')
+    }
+    navigator.vibrate?.([200, 120, 200])
+  }
+  ring()
+  const iv = repeat ? setInterval(() => (++n > 25 ? clearInterval(iv) : ring()), 2400) : undefined
+  return () => {
+    if (iv) clearInterval(iv)
+    navigator.vibrate?.(0)
+  }
+}
+
+/** Big centred burst (Start Mode finish). */
+export function celebrateBig() {
+  bumpCombo()
+  if (soundOn) fanfare()
+  navigator.vibrate?.([20, 50, 30])
+  const colors = [cssVar('--chore'), cssVar('--fun'), cssVar('--growth'), cssVar('--accent')]
+  burst(window.innerWidth / 2, window.innerHeight * 0.42, colors, 32, 2.2)
+}
