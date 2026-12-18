@@ -5,12 +5,31 @@ import { IconClose } from './Icons'
 export interface UI {
   editTask: (task: Task | 'new') => void
   toast: (message: string, undo?: () => void, action?: { label: string; run: () => void }) => void
-  /** Open Start Mode for a task, or for a built-in tiny step (string). */
-  start: (target: Task | string) => void
+  /** Open Start Mode for a task, a chain step, or a built-in tiny step (string). */
+  start: (target: StartTarget) => void
+  /** Something was just finished: show what comes next in its chains. */
+  afterDone: (done: { taskId?: string; chainId?: string; nodeId?: string }) => void
   whatNow: () => void
   shrink: (task: Task) => void
 }
-export const UIContext = createContext<UI>({ editTask: () => {}, toast: () => {}, start: () => {}, whatNow: () => {}, shrink: () => {} })
+export interface ChainStepTarget {
+  chainId: string
+  nodeId: string
+  title: string
+  note?: string
+  chainTitle: string
+}
+export type StartTarget = Task | string | ChainStepTarget
+export const isChainStep = (t: StartTarget): t is ChainStepTarget => typeof t === 'object' && 'nodeId' in t
+
+export const UIContext = createContext<UI>({
+  editTask: () => {},
+  toast: () => {},
+  start: () => {},
+  afterDone: () => {},
+  whatNow: () => {},
+  shrink: () => {},
+})
 export const useUI = () => useContext(UIContext)
 
 export function Segmented<T extends string>(props: {

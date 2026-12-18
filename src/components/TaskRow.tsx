@@ -2,7 +2,19 @@ import { useRef, useState, type MouseEvent } from 'react'
 import { acknowledgeSkip, celebrateDone, celebrateSome } from '../lib/celebrate'
 import type { DueState } from '../lib/schedule'
 import { relativeDay, scheduleLabel } from '../lib/schedule'
-import { completeTask, pushTask, restoreTask, saveTask, skipTask, uncompleteTask, undoCompletion, useSettings } from '../lib/store'
+import {
+  completeTask,
+  pushTask,
+  restoreTask,
+  saveTask,
+  skipTask,
+  toggleSub,
+  uncompleteTask,
+  undoCompletion,
+  useSettings,
+  useSubDone,
+} from '../lib/store'
+import { subtasksOf } from '../lib/subtasks'
 import type { Task } from '../lib/types'
 import { IconCheck, IconClock, IconFoot } from './Icons'
 import { ProgressBar, useUI } from './ui'
@@ -46,6 +58,7 @@ export function TaskRow(props: {
     setFinishing(false)
     const cheer = COMBO_WORDS[Math.min(level, COMBO_WORDS.length - 1)]
     if (cid) ui.toast(`${cheer ? cheer + ' ' : ''}Done: ${t.title}`, () => void undoCompletion(cid))
+    ui.afterDone({ taskId: t.id })
   }
 
   async function didSome(e: MouseEvent<HTMLButtonElement>) {
@@ -88,6 +101,7 @@ export function TaskRow(props: {
   if (skipped) meta.push('not needed today')
 
   const showHint = t.type === 'recurring' && (t.skipStreak ?? 0) >= SKIP_HINT_AFTER
+  const subs = subtasksOf(t)
 
   return (
     <li className={`task ${done ? 'is-done' : ''} ${skipped ? 'is-skipped' : ''} ${finishing ? 'is-finishing' : ''} cat-${t.category} ${open ? 'is-open' : ''}`}>
@@ -126,6 +140,7 @@ export function TaskRow(props: {
               </span>
             </span>
           ) : null}
+          {subs.length > 0 && !done && !skipped && <SubProgress task={t} total={subs.length} />}
         </button>
       </div>
 
@@ -141,6 +156,7 @@ export function TaskRow(props: {
             </p>
           )}
           <WhyLine task={t} />
+          {subs.length > 0 && !done && !skipped && <Checklist task={t} onAll={() => ui.afterDone({ taskId: t.id })} />}
           <div className="task-actions">
             {!done && !skipped && (
               <button className="btn btn-primary" onClick={() => ui.start(t)}>
@@ -243,5 +259,56 @@ function Pieces({ pieces }: { pieces: Task[] }) {
         ))}
       </ul>
     </div>
+  )
+}
+
+function SubProgress({ task: t, total }: { task: Task; total: number }) {
+  const n = useSubDone(t).size
+  if (!n) return null
+  return (
+    <span className="task-project">
+      <ProgressBar value={n} max={total} label={`${t.title} checklist`} />
+      <span className="task-project-n">
+        {n} of {total}
+      </span>
+    </span>
+  )
+}
+
+/** Tick parts off as you go ("Kitchen", "Sink"); the last tick completes the task. */
+function Checklist(props: { task: Task; onAll: () => void }) {
+  const t = props.task
+  const ui = useUI()
+  const subs = subtasksOf(t)
+  const doneIds = useSubDone(t)
+  async function tick(e: MouseEvent<HTMLButtonElement>, id: string, title: string) {
+    const was = doneIds.has(id)
+    const btn = e.currentTarget
+    if (!was) {
+      if (subs.filter((s) => !doneIds.has(s.id)).length === 1) celebrateDone(btn, t.category)
+      else celebrateSome(btn, t.category)
+    }
+    const r = await toggleSub(t, id)
+    if (r === 'all') {
+      ui.toast(`All done: ${t.title}`)
+      props.onAll()
+    } else if (r === 'on') ui.toast(`${title} ✓ (${doneIds.size + 1} of ${subs.length})`)
+  }
+  return (
+    <ul className="checklist" aria-label={`${t.title} checklist`}>
+      {subs.map((s) => {
+        const on = doneIds.has(s.id)
+        return (
+          <li key={s.id}>
+            <button className={`check-item ${on ? 'is-on' : ''}`} aria-pressed={on} onClick={(e) => tick(e, s.id, s.title)}>
+              <span className="check-box">
+                <IconCheck />
+              </span>
+              <span className="check-label">{s.title}</span>
+            </button>
+          </li>
+        )
+      })}
+    </ul>
   )
 }

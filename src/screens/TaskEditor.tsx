@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Field, Segmented, Sheet, useUI } from '../components/ui'
 import { WEEKDAY_LETTERS } from '../lib/schedule'
 import { deleteTask, saveTask, useSettings } from '../lib/store'
+import { subtasksOf } from '../lib/subtasks'
+import { newId } from '../lib/db'
 import { taskWhys } from '../lib/why'
 import type { Category, CompletionMode, DayPref, Friction, Task, TaskType } from '../lib/types'
 
@@ -12,6 +14,7 @@ export function TaskEditor(props: { task: Task; isNew: boolean; onClose: () => v
   const [t, setT] = useState<Task>(props.task)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [whyText, setWhyText] = useState(() => taskWhys(props.task).join('\n'))
+  const [subText, setSubText] = useState(() => subtasksOf(props.task).map((s) => s.title).join('\n'))
   const settings = useSettings()
   const ui = useUI()
   const set = <K extends keyof Task>(k: K, v: Task[K]) => setT((cur) => ({ ...cur, [k]: v }))
@@ -24,6 +27,16 @@ export function TaskEditor(props: { task: Task; isNew: boolean; onClose: () => v
     if (!canSave) return
     const whys = whyText.split('\n').map((x) => x.trim()).filter(Boolean)
     const clean: Task = { ...t, title: t.title.trim(), firstStep: t.firstStep.trim(), whys }
+    const oldSubs = subtasksOf(props.task)
+    if (subText !== oldSubs.map((s) => s.title).join('\n')) {
+      // Keep ids for parts that stayed, so today's ticks survive an edit.
+      const byTitle = new Map(oldSubs.map((s) => [s.title, s.id]))
+      clean.subtasks = subText
+        .split('\n')
+        .map((x) => x.trim())
+        .filter(Boolean)
+        .map((title) => ({ id: byTitle.get(title) ?? newId(), title }))
+    }
     if (clean.type !== 'recurring') delete clean.schedule
     else clean.schedule = sched
     if (clean.projectTarget != null && clean.projectTarget <= 0) {
@@ -95,6 +108,16 @@ export function TaskEditor(props: { task: Task; isNew: boolean; onClose: () => v
             placeholder="e.g. so the cat stays happy"
             value={whyText}
             onChange={(e) => setWhyText(e.target.value)}
+          />
+        </Field>
+
+        <Field label="Parts (checklist)" hint="one per line; tick them off as you go">
+          <textarea
+            className="input"
+            rows={Math.min(6, Math.max(2, subText.split('\n').length))}
+            placeholder={'e.g. Kitchen\nBedroom\nLiving room'}
+            value={subText}
+            onChange={(e) => setSubText(e.target.value)}
           />
         </Field>
 

@@ -34,6 +34,17 @@ Free to run: GitHub Pages hosting + Supabase free tier. No paid APIs.
   day; moving later counts as a push, and past the limit you're offered "Shrink it".
 - Settings: timer length, re-roll limit, push limit, barriers editor.
 
+## Phase 3 (chains)
+
+- **Chains tab**: each routine is drawn as a skill tree. Done-today steps light up, the next step pulses, and the rest stay dim.
+- **Node kinds**: ◆ anchor (something that already happens, e.g. Coffee), ⚡ trigger (a moment, e.g. "Finished cooking"), ★ task (one of your tasks), • step (a small action).
+- **Branches**: add two steps under the same one, e.g. "Protein shake" → Fold laundry *or* Shower.
+- **Levels**: every step levels up with the days you do it (I at 1 day, II at 5, III at 15, IV at 30, V at 60, VI at 100).
+- **The next link shows up in three places**: on Today ("Keep your chains going", plus "Tap when it happens" chips for anchors and triggers), in a card right after you finish a step, and as "Next in your routine" in the What-should-I-do picks (for task steps).
+- **Start Mode** works on chain steps too, and ends with "Next: …" for the next link.
+- **Parts (checklists)**: tasks can have parts (Vacuum: rooms; Bathroom: sink, toilet…). Ticking the last part completes the task, and a progress bar shows "2 of 5".
+- Starter chains: Morning, After work → Gym, Laundry, Shower, After cooking, After eating. Edit them in the Chains tab.
+
 ## Roadmap decisions (agreed after Phase 1)
 
 - **Phase 2** adds a week/calendar view where tasks can be dragged to any day, alongside

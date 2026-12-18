@@ -5,8 +5,8 @@ import { TimerRing, useCountdown, useWakeLock } from '../components/Timer'
 import { WhyLine } from '../components/WhyLine'
 import { celebrateBig, celebrateSome, ringAlarm } from '../lib/celebrate'
 import { db } from '../lib/db'
-import { completeTask, useSettings } from '../lib/store'
-import type { Task } from '../lib/types'
+import { isChainStep, type StartTarget } from '../components/ui'
+import { completeTask, logNode, nextLinksAfter, useSettings, type NextLink } from '../lib/store'
 
 type Phase = 'running' | 'ended' | 'complete' | 'stopped'
 
@@ -14,12 +14,16 @@ type Phase = 'running' | 'ended' | 'complete' | 'stopped'
  * The standing-up moment: one tiny first step, big, with a short timer.
  * Stopping when the timer ends still counts as a win.
  */
-export function StartMode(props: { target: Task | string; onClose: () => void; onNext: () => void; onStart: (t: Task) => void }) {
+export function StartMode(props: { target: StartTarget; onClose: () => void; onNext: () => void; onStart: (t: StartTarget) => void }) {
   const settings = useSettings()
-  const tiny = typeof props.target === 'string' ? props.target : null
-  const id = typeof props.target === 'string' ? null : props.target.id
+  const target = props.target
+  const tiny = typeof target === 'string' ? target : null
+  const chainStep = typeof target !== 'string' && isChainStep(target) ? target : null
+  const initialTask = typeof target === 'string' || isChainStep(target) ? null : target
+  const id = initialTask?.id ?? null
   const live = useLiveQuery(() => (id ? db.tasks.get(id) : undefined), [id])
-  const task = live ?? (typeof props.target === 'string' ? null : props.target)
+  const task = live ?? initialTask
+  const [chainNext, setChainNext] = useState<NextLink[]>([])
 
   const total = settings.timerMinutes * 60_000
   const [endAt, setEndAt] = useState(() => Date.now() + total)
@@ -41,15 +45,18 @@ export function StartMode(props: { target: Task | string; onClose: () => void; o
   }, [task?.parentId, task?.id, phase])
   const parent = useLiveQuery(() => (task?.parentId ? db.tasks.get(task.parentId) : undefined), [task?.parentId])
 
-  const title = tiny ?? task?.title ?? ''
-  const step = tiny ?? (task?.firstStep || 'Walk over to it and begin.')
+  const title = tiny ?? chainStep?.title ?? task?.title ?? ''
+  const step = tiny ?? (chainStep ? chainStep.note || 'Just this one step.' : task?.firstStep || 'Walk over to it and begin.')
   const cat = task?.category ?? 'growth'
 
   async function finish() {
     stopAlarm.current?.()
     if (task) await completeTask(task.id, { oneMoreRound: rounds > 0 })
+    if (chainStep) await logNode(chainStep.chainId, chainStep.nodeId)
     celebrateBig()
     setPhase('complete')
+    const done = task ? { taskId: task.id } : chainStep ? { chainId: chainStep.chainId, nodeId: chainStep.nodeId } : null
+    if (done) setChainNext(await nextLinksAfter(done))
   }
   async function doneSome() {
     stopAlarm.current?.()
@@ -75,7 +82,7 @@ export function StartMode(props: { target: Task | string; onClose: () => void; o
   return (
     <div className={`focus cat-${cat}`} role="dialog" aria-modal="true" aria-label={`Start: ${title}`}>
       <div className="focus-top">
-        <span className="focus-chip">{tiny ? 'Tiny step' : task?.category}</span>
+        <span className="focus-chip">{tiny ? 'Tiny step' : chainStep ? chainStep.chainTitle : task?.category}</span>
         <button className="icon-btn" onClick={props.onClose} aria-label="Close">
           <IconClose />
         </button>
@@ -144,9 +151,28 @@ export function StartMode(props: { target: Task | string; onClose: () => void; o
               <button className="btn btn-primary btn-lg" onClick={() => props.onStart(parent)}>
                 Now: {parent.title}?
               </button>
+            ) : chainNext.length && phase === 'complete' ? (
+              chainNext.slice(0, 3).map((l) => (
+                <button
+                  key={l.chain.id + l.node.id}
+                  className="btn btn-primary btn-lg chain-next-btn"
+                  onClick={() =>
+                    props.onStart(
+                      l.task ?? { chainId: l.chain.id, nodeId: l.node.id, title: l.node.title, note: l.node.note, chainTitle: l.chain.title },
+                    )
+                  }
+                >
+                  ⛓ Next: {l.task?.title ?? l.node.title}
+                </button>
+              ))
             ) : (
               <button className="btn btn-primary btn-lg" onClick={props.onNext}>
                 What’s next?
+              </button>
+            )}
+            {chainNext.length > 0 && phase === 'complete' && !nextPiece && (
+              <button className="btn btn-soft" onClick={props.onNext}>
+                Something else
               </button>
             )}
             <button className="btn btn-ghost" onClick={props.onClose}>

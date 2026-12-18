@@ -179,7 +179,7 @@ export function Settings() {
         </Field>
       </section>
 
-      <p className="muted center small pad">Bovine’s Day · Phase 2</p>
+      <p className="muted center small pad">Bovine’s Day · Phase 3</p>
     </div>
   )
 }

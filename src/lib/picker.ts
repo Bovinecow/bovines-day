@@ -5,7 +5,7 @@ import type { Feeling, Task } from './types'
 // quickest. Feeling shifts the mix; weekends allow bigger chores, weekdays
 // lean lighter. No AI: just plain, predictable rules.
 
-export type PickKind = 'easiest' | 'overdue' | 'quickest' | 'idea' | 'another'
+export type PickKind = 'chain' | 'easiest' | 'overdue' | 'quickest' | 'idea' | 'another'
 export interface Pick {
   task: Task
   kind: PickKind
@@ -13,6 +13,7 @@ export interface Pick {
 }
 
 export const PICK_LABEL: Record<PickKind, string> = {
+  chain: 'Next in your routine',
   easiest: 'Easiest to start',
   overdue: 'Most overdue',
   quickest: 'Quickest',
@@ -44,7 +45,17 @@ export function candidates(tasks: Task[], today: string, dayStartHour: number): 
   return out.filter((c) => !parentsWithPieces.has(c.task.id))
 }
 
-export function pickThree(all: Candidate[], feeling: Feeling | undefined, today: string, exclude: Set<string>): Pick[] {
+/**
+ * `chainNext`: tasks that come next in a routine already going today. The first
+ * one takes the "quickest" slot: momentum beats minutes.
+ */
+export function pickThree(
+  all: Candidate[],
+  feeling: Feeling | undefined,
+  today: string,
+  exclude: Set<string>,
+  chainNext: Task[] = [],
+): Pick[] {
   let pool = all.filter((c) => !exclude.has(c.task.id))
   const weekend = isWeekend(today)
 
@@ -80,11 +91,16 @@ export function pickThree(all: Candidate[], feeling: Feeling | undefined, today:
     )
   const byQuick = [...chores].sort((a, b) => a.task.minutes - b.task.minutes || FR[a.task.friction] - FR[b.task.friction])
 
+  const overdueOf = new Map(all.map((c) => [c.task.id, c.overdue]))
+  take(
+    chainNext.filter((t) => !exclude.has(t.id)).map((t) => ({ task: t, overdue: overdueOf.get(t.id) ?? 0, idea: false })),
+    'chain',
+  )
   // Overdue first so a lone overdue chore is labelled as such; shown in a fixed order below.
   take(byOverdue, 'overdue')
   take(byEase, 'easiest')
-  take(byQuick, 'quickest')
-  const ORDER: PickKind[] = ['easiest', 'overdue', 'quickest']
+  if (picks.length < 3) take(byQuick, 'quickest')
+  const ORDER: PickKind[] = ['chain', 'easiest', 'overdue', 'quickest']
   picks.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind))
   // Fewer than three chores? Fill with fun/growth ideas, so it's never a dead end.
   while (picks.length < 3 && ideas.some((c) => !used.has(c.task.id))) take(ideas, 'idea')

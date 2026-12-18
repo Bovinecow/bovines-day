@@ -50,3 +50,11 @@ describe('pickThree', () => {
     expect(smallest(candidates(all, THU, 0))?.title).toBe('quick')
   })
 })
+
+describe('chain picks', () => {
+  it('puts the next routine step first, in place of quickest', () => {
+    const gym = task({ title: 'gym', type: 'someday', category: 'growth', minutes: 60 })
+    const picks = pickThree(candidates(all, THU, 0), undefined, THU, new Set(), [gym]).map((p) => `${p.kind}:${p.task.title}`)
+    expect(picks).toEqual(['chain:gym', 'easiest:easy', 'overdue:dread'])
+  })
+})

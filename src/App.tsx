@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { IconCalendar, IconCloud, IconGear, IconList, IconSun } from './components/Icons'
-import { UIContext, type UI } from './components/ui'
+import { IconCalendar, IconChain, IconCloud, IconGear, IconList, IconSun } from './components/Icons'
+import { NextLinks } from './components/NextLinkCard'
+import { UIContext, type StartTarget, type UI } from './components/ui'
 import { setSoundEnabled } from './lib/celebrate'
-import { blankTask, useSettings } from './lib/store'
+import { blankTask, nextLinksAfter, useSettings, type NextLink } from './lib/store'
 import { useSyncState } from './lib/sync'
 import { useApplyTheme, useNow } from './lib/theme'
 import type { Feeling, Task } from './lib/types'
+import { Chains } from './screens/Chains'
 import { Settings } from './screens/Settings'
 import { ShrinkSheet } from './screens/ShrinkSheet'
 import { StartMode } from './screens/StartMode'
@@ -15,10 +17,10 @@ import { Today } from './screens/Today'
 import { Week } from './screens/Week'
 import { WhatNow } from './screens/WhatNow'
 
-type Tab = 'today' | 'week' | 'tasks' | 'settings'
+type Tab = 'today' | 'week' | 'chains' | 'tasks' | 'settings'
 type Focus =
   | { kind: 'whatnow'; skipFeeling?: boolean; feeling?: Feeling; key: number }
-  | { kind: 'start'; target: Task | string; feeling?: Feeling; key: number }
+  | { kind: 'start'; target: StartTarget; feeling?: Feeling; key: number }
 interface Toast {
   id: number
   message: string
@@ -31,11 +33,17 @@ export default function App() {
   useApplyTheme(settings)
   useEffect(() => setSoundEnabled(settings.sound), [settings.sound])
   const now = useNow()
-  const [tab, setTab] = useState<Tab>('today')
+  const [tab, setTabState] = useState<Tab>('today')
   const [editing, setEditing] = useState<{ task: Task; isNew: boolean } | null>(null)
   const [toast, setToast] = useState<Toast | null>(null)
   const [focus, setFocus] = useState<Focus | null>(null)
   const [shrinking, setShrinking] = useState<Task | null>(null)
+  const [next, setNext] = useState<{ links: NextLink[]; key: number } | null>(null)
+  const setTab = (t: Tab) => {
+    setTabState(t)
+    setNext(null)
+  }
+  const nextTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const lastFeeling = useRef<Feeling | undefined>(undefined)
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
 
@@ -52,6 +60,14 @@ export default function App() {
       start: (target) => setFocus({ kind: 'start', target, key: Date.now() }),
       whatNow: () => setFocus({ kind: 'whatnow', key: Date.now() }),
       shrink: (t) => setShrinking(t),
+      afterDone: (done) => {
+        void nextLinksAfter(done).then((links) => {
+          clearTimeout(nextTimer.current)
+          if (!links.length) return setNext(null)
+          setNext({ links, key: Date.now() })
+          nextTimer.current = setTimeout(() => setNext(null), 20_000)
+        })
+      },
     }),
     [showToast],
   )
@@ -65,6 +81,7 @@ export default function App() {
       <main className="app">
         {tab === 'today' && <Today now={now} syncBadge={<SyncBadge onClick={() => setTab('settings')} />} />}
         {tab === 'week' && <Week now={now} />}
+        {tab === 'chains' && <Chains now={now} />}
         {tab === 'tasks' && <Tasks now={now} />}
         {tab === 'settings' && <Settings />}
       </main>
@@ -72,6 +89,7 @@ export default function App() {
       <nav className="tabbar" aria-label="Main">
         <TabButton active={tab === 'today'} onClick={() => setTab('today')} icon={<IconSun />} label="Today" />
         <TabButton active={tab === 'week'} onClick={() => setTab('week')} icon={<IconCalendar />} label="Week" />
+        <TabButton active={tab === 'chains'} onClick={() => setTab('chains')} icon={<IconChain />} label="Chains" />
         <TabButton active={tab === 'tasks'} onClick={() => setTab('tasks')} icon={<IconList />} label="Tasks" />
         <TabButton active={tab === 'settings'} onClick={() => setTab('settings')} icon={<IconGear />} label="Settings" />
       </nav>
@@ -106,6 +124,12 @@ export default function App() {
           onStart={(t) => setFocus({ kind: 'start', target: t, feeling: focus.feeling, key: Date.now() })}
           onNext={() => setFocus({ kind: 'whatnow', skipFeeling: true, feeling: focus.feeling ?? lastFeeling.current, key: Date.now() })}
         />
+      )}
+
+      {next && !focus && (
+        <div className="nextlink-float" key={next.key}>
+          <NextLinks links={next.links} onClose={() => setNext(null)} />
+        </div>
       )}
 
       <div className="toast-wrap" aria-live="polite">

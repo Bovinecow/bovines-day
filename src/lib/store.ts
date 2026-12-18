@@ -2,7 +2,19 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, newId } from './db'
 import { addDays, dayKey } from './schedule'
 import { requestSync } from './sync'
-import { DEFAULT_SETTINGS, type Checkin, type Completion, type Feeling, type Settings, type Task } from './types'
+import { chainStatus, litSet, nextAfterNode, nodeKey, type ChainCtx } from './chains'
+import { subtasksOf } from './subtasks'
+import {
+  DEFAULT_SETTINGS,
+  type Chain,
+  type ChainLog,
+  type ChainNode,
+  type Checkin,
+  type Completion,
+  type Feeling,
+  type Settings,
+  type Task,
+} from './types'
 
 // All writes go through here: stamp updatedAt, mark dirty, then ask for a sync.
 
@@ -59,7 +71,7 @@ export async function deleteTask(id: string) {
 /** Marks a task done (or "did some" when partial). Returns the completion id for undo. */
 export async function completeTask(
   taskId: string,
-  opts: { partial?: boolean; oneMoreRound?: boolean; started?: boolean } = {},
+  opts: { partial?: boolean; oneMoreRound?: boolean; started?: boolean; subId?: string } = {},
 ): Promise<string | undefined> {
   const { dayStartHour } = await getSettings()
   const now = Date.now()
@@ -76,6 +88,7 @@ export async function completeTask(
       partial: !!opts.partial,
       oneMoreRound: opts.oneMoreRound || undefined,
       started: opts.started || undefined,
+      subId: opts.subId,
       prevLastDone: t.lastDone,
       prevSkipStreak: t.skipStreak,
       prevPushCount: t.pushCount,
@@ -83,7 +96,7 @@ export async function completeTask(
     }
     await db.completions.put(stamp(c))
     if (opts.partial) {
-      if (t.projectTarget) await db.tasks.put(stamp({ ...t, projectDone: Math.min(t.projectTarget, (t.projectDone ?? 0) + 1) }))
+      if (t.projectTarget && !opts.subId) await db.tasks.put(stamp({ ...t, projectDone: Math.min(t.projectTarget, (t.projectDone ?? 0) + 1) }))
     } else {
       const patch: Partial<Task> = { lastDone: now, snoozeUntil: undefined, skipStreak: 0, pushCount: 0 }
       if (t.type === 'one_time') patch.completedAt = now
@@ -109,7 +122,7 @@ export async function undoCompletion(completionId: string) {
       return
     }
     if (c.partial) {
-      if (t.projectTarget) await db.tasks.put(stamp({ ...t, projectDone: Math.max(0, (t.projectDone ?? 0) - 1) }))
+      if (t.projectTarget && !c.subId) await db.tasks.put(stamp({ ...t, projectDone: Math.max(0, (t.projectDone ?? 0) - 1) }))
       return
     }
     await db.tasks.put(
@@ -168,7 +181,7 @@ export function usePartialCounts(day: string): Map<string, number> {
     async () => {
       const m = new Map<string, number>()
       const cs = await db.completions.where('day').equals(day).toArray()
-      for (const c of cs) if (!c.deleted && c.partial) m.set(c.taskId, (m.get(c.taskId) ?? 0) + 1)
+      for (const c of cs) if (!c.deleted && c.partial && !c.subId) m.set(c.taskId, (m.get(c.taskId) ?? 0) + 1)
       return m
     },
     [day],
@@ -260,4 +273,146 @@ export function piecesByParent(tasks: Task[]): Map<string, Task[]> {
   const m = new Map<string, Task[]>()
   for (const t of tasks) if (t.parentId && !t.deleted) m.set(t.parentId, [...(m.get(t.parentId) ?? []), t])
   return m
+}
+
+// ---------- Subtasks (checklist, resets each occurrence) ----------
+
+/** Checklist items done for the current occurrence (since last done / not needed). */
+export function useSubDone(task: Task): Set<string> {
+  return useLiveQuery(
+    async () => {
+      const since = Math.max(task.lastDone ?? 0, task.lastSkipped ?? 0)
+      const cs = await db.completions.where('taskId').equals(task.id).toArray()
+      return new Set(cs.filter((c) => !c.deleted && c.subId && c.at > since).map((c) => c.subId!))
+    },
+    [task.id, task.lastDone, task.lastSkipped],
+    new Set<string>(),
+  )
+}
+
+/** Tick or untick a checklist item. Returns 'all' when that finished the whole task. */
+export async function toggleSub(task: Task, subId: string): Promise<'on' | 'off' | 'all'> {
+  const since = Math.max(task.lastDone ?? 0, task.lastSkipped ?? 0)
+  const cs = (await db.completions.where('taskId').equals(task.id).toArray()).filter((c) => !c.deleted && c.subId && c.at > since)
+  const existing = cs.find((c) => c.subId === subId)
+  if (existing) {
+    await db.completions.put(stamp({ ...existing, deleted: true }))
+    requestSync()
+    return 'off'
+  }
+  await completeTask(task.id, { partial: true, subId })
+  const done = new Set([...cs.map((c) => c.subId), subId])
+  const subs = subtasksOf(task)
+  if (subs.length && subs.every((s) => done.has(s.id))) {
+    await completeTask(task.id)
+    return 'all'
+  }
+  return 'on'
+}
+
+// ---------- Chains ----------
+
+export function useChains(): Chain[] | undefined {
+  return useLiveQuery(async () => (await db.chains.toArray()).filter((c) => !c.deleted).sort((a, b) => a.order - b.order || a.createdAt - b.createdAt), [])
+}
+
+export async function saveChain(chain: Chain) {
+  await db.chains.put(stamp(chain))
+  requestSync()
+}
+
+export async function deleteChain(id: string) {
+  const c = await db.chains.get(id)
+  if (c) await db.chains.put(stamp({ ...c, deleted: true }))
+  requestSync()
+}
+
+async function buildCtx(today: string): Promise<ChainCtx> {
+  const [cs, logs] = await Promise.all([db.completions.toArray(), db.chainlogs.toArray()])
+  const tasksDoneToday = new Set<string>()
+  const taskDaySets = new Map<string, Set<string>>()
+  for (const c of cs) {
+    if (c.deleted || c.partial || c.skipped) continue
+    if (c.day === today) tasksDoneToday.add(c.taskId)
+    if (!taskDaySets.has(c.taskId)) taskDaySets.set(c.taskId, new Set())
+    taskDaySets.get(c.taskId)!.add(c.day)
+  }
+  const logsToday = new Set<string>()
+  const nodeDaySets = new Map<string, Set<string>>()
+  for (const l of logs) {
+    if (l.deleted) continue
+    const k = nodeKey(l.chainId, l.nodeId)
+    if (l.day === today) logsToday.add(k)
+    if (!nodeDaySets.has(k)) nodeDaySets.set(k, new Set())
+    nodeDaySets.get(k)!.add(l.day)
+  }
+  const count = (m: Map<string, Set<string>>) => new Map([...m].map(([k, v]) => [k, v.size]))
+  return { tasksDoneToday, logsToday, taskDays: count(taskDaySets), nodeDays: count(nodeDaySets) }
+}
+
+export function useChainCtx(today: string): ChainCtx | undefined {
+  return useLiveQuery(() => buildCtx(today), [today])
+}
+
+async function todayKey() {
+  const { dayStartHour } = await getSettings()
+  return dayKey(Date.now(), dayStartHour)
+}
+
+/** Mark a non-task node done today. */
+export async function logNode(chainId: string, nodeId: string) {
+  const day = await todayKey()
+  const existing = (await db.chainlogs.where('day').equals(day).toArray()).find((l) => !l.deleted && l.chainId === chainId && l.nodeId === nodeId)
+  if (existing) return
+  const log: ChainLog = { id: newId(), updatedAt: 0, chainId, nodeId, day, at: Date.now() }
+  await db.chainlogs.put(stamp(log))
+  requestSync()
+}
+
+export async function unlogNode(chainId: string, nodeId: string) {
+  const day = await todayKey()
+  for (const l of await db.chainlogs.where('day').equals(day).toArray())
+    if (!l.deleted && l.chainId === chainId && l.nodeId === nodeId) await db.chainlogs.put(stamp({ ...l, deleted: true }))
+  requestSync()
+}
+
+export interface NextLink {
+  chain: Chain
+  node: ChainNode
+  task?: Task
+}
+
+/**
+ * What comes next after finishing something: a task (in any chain) or a chain node.
+ * Returns the unlit children of the finished node(s), across all chains.
+ */
+export async function nextLinksAfter(done: { taskId?: string; chainId?: string; nodeId?: string }): Promise<NextLink[]> {
+  const today = await todayKey()
+  const [chains, ctx, tasks] = await Promise.all([db.chains.toArray(), buildCtx(today), db.tasks.toArray()])
+  const byId = new Map(tasks.filter((t) => !t.deleted).map((t) => [t.id, t]))
+  const out: NextLink[] = []
+  for (const chain of chains) {
+    if (chain.deleted) continue
+    const lit = litSet(chain, ctx)
+    const finished = chain.nodes.filter(
+      (n) => (done.taskId && n.kind === 'task' && n.taskId === done.taskId) || (done.chainId === chain.id && n.id === done.nodeId),
+    )
+    for (const f of finished) {
+      if (!lit.has(f.id)) continue
+      for (const node of nextAfterNode(chain, f.id, lit)) out.push({ chain, node, task: node.taskId ? byId.get(node.taskId) : undefined })
+    }
+  }
+  return out
+}
+
+/** Next links for chains already in progress today (for Today and the picks). */
+export function inProgressLinks(chains: Chain[], ctx: ChainCtx, tasksById: Map<string, Task>): NextLink[] {
+  const out: NextLink[] = []
+  for (const chain of chains) {
+    const lit = litSet(chain, ctx)
+    if (chainStatus(chain, lit) !== 'inProgress') continue
+    for (const node of chain.nodes.filter((n) => !lit.has(n.id) && n.parentId && lit.has(n.parentId)))
+      out.push({ chain, node, task: node.taskId ? tasksById.get(node.taskId) : undefined })
+  }
+  return out
 }

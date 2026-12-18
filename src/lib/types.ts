@@ -32,7 +32,8 @@ export interface Task extends SyncMeta {
   firstStep: string
   whys?: string[] // task-specific reasons; undefined = use suggestions, [] = none
   completionMode: CompletionMode
-  parentId?: string // subtasks (Phase 3)
+  parentId?: string // pieces from "shrink it" (one-time tasks under a parent)
+  subtasks?: Subtask[] // checklist; resets each occurrence. undefined = starter suggestions
   projectDone?: number // big-project progress (Phase 3)
   projectTarget?: number
   pushCount: number // times pushed/moved later since last done
@@ -44,12 +45,18 @@ export interface Task extends SyncMeta {
   createdAt: number
 }
 
+export interface Subtask {
+  id: string
+  title: string
+}
+
 export interface Completion extends SyncMeta {
   taskId: string
   at: number
   day: string // day key the completion counts for
   partial: boolean
   skipped?: boolean // "not needed": resets the schedule, earns nothing
+  subId?: string // a checklist item (partial completion of the parent)
   prevLastSkipped?: number
   prevSkipStreak?: number
   oneMoreRound?: boolean // said yes to "one more round" in Start Mode (extra reward credit later)
@@ -57,6 +64,37 @@ export interface Completion extends SyncMeta {
   prevLastDone?: number // to restore on undo
   prevPushCount?: number
   prevSnoozeUntil?: string
+}
+
+// ---------- Chains (routines), drawn as skill trees ----------
+
+/** anchor: something you already do reliably · trigger: a moment/mess ("after cooking")
+ *  step: a small action that isn't a task · task: links to a task in the list */
+export type NodeKind = 'anchor' | 'trigger' | 'step' | 'task'
+
+export interface ChainNode {
+  id: string
+  parentId?: string // tree: one parent; several children = a branch
+  kind: NodeKind
+  title: string // for task nodes, a fallback if the task is gone
+  taskId?: string
+  note?: string // e.g. "while waiting for it to kick in"
+  order: number // among siblings
+}
+
+export interface Chain extends SyncMeta {
+  title: string
+  nodes: ChainNode[]
+  order: number
+  createdAt: number
+}
+
+/** A non-task node done on a day (task nodes use the task's completions). */
+export interface ChainLog extends SyncMeta {
+  chainId: string
+  nodeId: string
+  day: string
+  at: number
 }
 
 export type Feeling = 'low' | 'okay' | 'good'

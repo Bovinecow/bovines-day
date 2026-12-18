@@ -1,12 +1,12 @@
 import { db, getMeta, setMeta } from './db'
-import type { Task } from './types'
+import type { Chain, ChainNode, NodeKind, Task } from './types'
 
 // Starter data from the spec (§7). Seed records use fixed ids and
 // updatedAt = 1, and are NOT marked dirty: every device seeds the same rows,
 // and any real edit (newer updatedAt) wins during sync, so nothing duplicates.
-// Chains, anchors and subtasks arrive with Phase 3.
+// Subtask checklists and "why" reasons are suggestions kept in code (subtasks.ts, why.ts).
 
-const SEED_VERSION = 1
+const SEED_VERSION = 2
 
 type SeedTask = Partial<Task> & Pick<Task, 'title' | 'category' | 'area' | 'type' | 'minutes' | 'friction' | 'firstStep'>
 
@@ -86,11 +86,59 @@ const seeds: Record<string, SeedTask> = {
   },
 }
 
+// Chains from the spec. [kind, title, note?, children?]; task nodes use 'task:<seed key>'.
+type SeedNode = [NodeKind | `task:${string}`, string, string?, SeedNode[]?]
+const chainSeeds: { key: string; title: string; root: SeedNode }[] = [
+  { key: 'morning', title: 'Morning', root: ['anchor', 'Coffee', 'even a pre-made latte counts', [['anchor', 'Sit down at computer']]] },
+  {
+    key: 'gym',
+    title: 'After work → Gym',
+    root: ['anchor', 'Finish work', undefined, [
+      ['step', 'Take pre-workout', undefined, [
+        ['step', '5-minute pickup', 'while waiting for it to kick in', [
+          ['task:gym', 'Gym', undefined, [
+            ['step', 'Head home', undefined, [
+              ['anchor', 'Protein shake', undefined, [
+                ['step', 'Fold laundry', 'while drinking'],
+                ['step', 'Shower'],
+              ]],
+            ]],
+          ]],
+        ]],
+      ]],
+    ]],
+  },
+  { key: 'laundry', title: 'Laundry', root: ['step', 'Start laundry', undefined, [['task:vacuum', 'Vacuum', 'it’s stored right by the laundry']]] },
+  { key: 'shower', title: 'Shower', root: ['anchor', 'Shower', undefined, [['task:showerSpray', 'Daily shower spray', undefined, [['step', 'Brush teeth']]]]] },
+  { key: 'cooking', title: 'After cooking', root: ['trigger', 'Finished cooking', undefined, [['step', 'Wipe the counter']]] },
+  { key: 'eating', title: 'After eating', root: ['trigger', 'Finished eating', undefined, [['step', 'Rinse your plate']]] },
+]
+
+function buildNodes(chainKey: string, root: SeedNode): ChainNode[] {
+  const out: ChainNode[] = []
+  let i = 0
+  const walk = (n: SeedNode, parentId: string | undefined, order: number) => {
+    const [kind, title, note, kids] = n
+    const id = `${chainKey}-${i++}`
+    const isTask = kind.startsWith('task:')
+    out.push({ id, parentId, order, kind: isTask ? 'task' : (kind as NodeKind), title, note, taskId: isTask ? `seed-${kind.slice(5)}` : undefined })
+    kids?.forEach((k, j) => walk(k, id, j))
+  }
+  walk(root, undefined, 0)
+  return out
+}
+
 export async function seedIfNeeded() {
   const v = (await getMeta<number>('seedVersion')) ?? 0
   if (v >= SEED_VERSION) return
   const created = Date.now()
-  await db.transaction('rw', db.tasks, db.meta, async () => {
+  await db.transaction('rw', db.tasks, db.chains, db.meta, async () => {
+    for (const [i, c] of chainSeeds.entries()) {
+      const id = `seed-chain-${c.key}`
+      if (await db.chains.get(id)) continue
+      const chain: Chain = { id, title: c.title, nodes: buildNodes(c.key, c.root), order: i, createdAt: created, updatedAt: 1, dirty: 0 }
+      await db.chains.put(chain)
+    }
     for (const [key, s] of Object.entries(seeds)) {
       const id = `seed-${key}`
       if (await db.tasks.get(id)) continue

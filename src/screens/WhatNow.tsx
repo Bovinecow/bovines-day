@@ -5,7 +5,7 @@ import { WhyLine } from '../components/WhyLine'
 import { ringAlarm } from '../lib/celebrate'
 import { candidates, PICK_LABEL, pickThree, smallest, TINY_STEPS, type Pick } from '../lib/picker'
 import { dayKey } from '../lib/schedule'
-import { startCheckin, updateCheckin, useSettings, useTasks } from '../lib/store'
+import { inProgressLinks, startCheckin, updateCheckin, useAllTasksById, useChainCtx, useChains, useSettings, useTasks } from '../lib/store'
 import type { Barrier, Feeling, Task } from '../lib/types'
 
 type View =
@@ -41,12 +41,21 @@ export function WhatNow(props: {
 
   const today = dayKey(Date.now(), settings.dayStartHour)
   const pool = useMemo(() => candidates(tasks ?? [], today, settings.dayStartHour), [tasks, today, settings.dayStartHour])
+  const chains = useChains()
+  const ctx = useChainCtx(today)
+  const tasksById = useAllTasksById()
+  const chainNext = useMemo(() => {
+    if (!chains || !ctx) return []
+    const seen = new Set<string>()
+    return inProgressLinks(chains, ctx, tasksById)
+      .flatMap((l) => (l.task && !seen.has(l.task.id) && seen.add(l.task.id) ? [l.task] : []))
+  }, [chains, ctx, tasksById])
   // Freeze picks per roll so they don't reshuffle while you look at them.
   const [roll, setRoll] = useState(0)
   const picks: Pick[] = useMemo(
-    () => (tasks ? pickThree(pool, feeling, today, shown) : []),
+    () => (tasks ? pickThree(pool, feeling, today, shown, chainNext) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [roll, tasks === undefined, feeling],
+    [roll, tasks === undefined, ctx === undefined, chains === undefined, feeling],
   )
 
   function chooseFeeling(f: Feeling | undefined) {

@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { Checkin, Completion, Settings, Task } from './types'
+import type { Chain, ChainLog, Checkin, Completion, Settings, Task } from './types'
 
 // Local IndexedDB database. This is the app's source of truth: everything
 // works offline, and sync.ts copies changes to/from Supabase when possible.
@@ -14,6 +14,8 @@ export const db = new Dexie('bovines-day') as Dexie & {
   completions: EntityTable<Completion, 'id'>
   settings: EntityTable<Settings, 'id'>
   checkins: EntityTable<Checkin, 'id'>
+  chains: EntityTable<Chain, 'id'>
+  chainlogs: EntityTable<ChainLog, 'id'>
   meta: EntityTable<MetaRow, 'key'>
 }
 
@@ -26,6 +28,10 @@ db.version(1).stores({
 db.version(2).stores({
   checkins: 'id, dirty, day',
 })
+db.version(3).stores({
+  chains: 'id, dirty',
+  chainlogs: 'id, dirty, day, nodeId',
+})
 
 /** Synced tables, keyed by the `kind` they use on the server. */
 export const SYNCED = {
@@ -33,6 +39,8 @@ export const SYNCED = {
   completion: db.completions,
   settings: db.settings,
   checkin: db.checkins,
+  chain: db.chains,
+  chainlog: db.chainlogs,
 } as const
 export type Kind = keyof typeof SYNCED
 

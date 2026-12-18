@@ -1,10 +1,22 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { celebrateCleared, lastCelebration } from '../lib/celebrate'
+import { celebrateCleared, celebrateDone, lastCelebration } from '../lib/celebrate'
+import { NextLinks } from '../components/NextLinkCard'
+import { chainStatus, litSet } from '../lib/chains'
 import { TaskRow } from '../components/TaskRow'
 import { IconPlus } from '../components/Icons'
 import { useUI } from '../components/ui'
 import { dayKey, dueState, type DueState } from '../lib/schedule'
-import { piecesByParent, usePartialCounts, useSettings, useTasks } from '../lib/store'
+import {
+  inProgressLinks,
+  logNode,
+  piecesByParent,
+  useAllTasksById,
+  useChainCtx,
+  useChains,
+  usePartialCounts,
+  useSettings,
+  useTasks,
+} from '../lib/store'
 import type { Task } from '../lib/types'
 
 const FRICTION_ORDER = { easy: 0, meh: 1, dread: 2 }
@@ -16,6 +28,20 @@ export function Today(props: { now: number; syncBadge: ReactNode }) {
   const today = dayKey(props.now, settings.dayStartHour)
   const partials = usePartialCounts(today)
   const pieces = useMemo(() => piecesByParent(tasks ?? []), [tasks])
+  const chains = useChains()
+  const ctx = useChainCtx(today)
+  const tasksById = useAllTasksById()
+  const { links, starters } = useMemo(() => {
+    if (!chains || !ctx) return { links: [], starters: [] }
+    const links = inProgressLinks(chains, ctx, tasksById)
+    // Routines not started today whose first link is a moment you can tap ("Coffee", "Finished cooking").
+    const starters = chains.flatMap((chain) =>
+      chainStatus(chain, litSet(chain, ctx)) === 'notStarted'
+        ? chain.nodes.filter((n) => !n.parentId && n.kind !== 'task').map((node) => ({ chain, node }))
+        : [],
+    )
+    return { links, starters }
+  }, [chains, ctx, tasksById])
 
   const { due, done, ideas } = useMemo(() => {
     const due: { t: Task; d: DueState }[] = []
@@ -90,6 +116,31 @@ export function Today(props: { now: number; syncBadge: ReactNode }) {
           <span className="summary-l">done</span>
         </div>
       </section>
+
+      {links.length > 0 && <NextLinks links={links} title="Keep your chains going" />}
+
+      {starters.length > 0 && (
+        <section className="starters">
+          <h2 className="section-title">Tap when it happens</h2>
+          <div className="starter-chips">
+            {starters.map(({ chain, node }) => (
+              <button
+                key={chain.id + node.id}
+                className={`starter-chip k-${node.kind}`}
+                title={chain.title}
+                onClick={async (e) => {
+                  celebrateDone(e.currentTarget, 'growth')
+                  await logNode(chain.id, node.id)
+                  ui.afterDone({ chainId: chain.id, nodeId: node.id })
+                }}
+              >
+                <span className="starter-icon">{node.kind === 'anchor' ? '◆' : node.kind === 'trigger' ? '⚡' : '•'}</span>
+                {node.title}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       {due.length > 0 ? (
         <section>
