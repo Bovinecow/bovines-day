@@ -82,8 +82,8 @@ export function WhatNow(props: {
     setRoll((r) => r + 1)
   }
 
-  function start(t: Task | string) {
-    if (checkinId) void updateCheckin(checkinId, { outcome: 'started', taskId: typeof t === 'string' ? undefined : t.id })
+  function start(t: Task | string, pickKind?: string) {
+    if (checkinId) void updateCheckin(checkinId, { outcome: 'started', taskId: typeof t === 'string' ? undefined : t.id, pickKind })
     props.onStart(t, feeling)
   }
 
@@ -140,7 +140,7 @@ export function WhatNow(props: {
           <div className="picks">
             {picks.length ? (
               picks.map((p) => (
-                <button key={p.task.id} className={`pick cat-${p.task.category}`} onClick={() => start(p.task)}>
+                <button key={p.task.id} className={`pick cat-${p.task.category}`} onClick={() => start(p.task, p.kind)}>
                   <span className="pick-kind">{PICK_LABEL[p.kind]}</span>
                   <span className="pick-title">{p.task.title}</span>
                   <span className="pick-step">

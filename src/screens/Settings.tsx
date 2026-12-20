@@ -139,6 +139,37 @@ export function Settings() {
       </section>
 
       <section className="card">
+        <h2 className="card-title">Looking back</h2>
+        <label className="toggle-row first">
+          <span>
+            Ask “How was today?” in the evening
+            <span className="field-hint">one tap, skippable; powers the insights</span>
+          </span>
+          <input type="checkbox" className="switch" checked={s.ratingOn} onChange={(e) => saveSettings({ ratingOn: e.target.checked })} />
+        </label>
+        {s.ratingOn && (
+          <Field label="Ask from">
+            <select className="input" value={s.ratingHour} onChange={(e) => saveSettings({ ratingHour: Number(e.target.value) })}>
+              {Array.from({ length: 8 }, (_, i) => 16 + i).map((h) => (
+                <option key={h} value={h}>
+                  {hourLabel(h)}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
+        <Field label="Week in review on">
+          <select className="input" value={s.lookbackDay} onChange={(e) => saveSettings({ lookbackDay: Number(e.target.value) })}>
+            {['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].map((d, i) => (
+              <option key={d} value={i}>
+                {d}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </section>
+
+      <section className="card">
         <h2 className="card-title">Feel</h2>
         <label className="toggle-row first">
           <span>
@@ -188,7 +219,7 @@ export function Settings() {
         </Field>
       </section>
 
-      <p className="muted center small pad">Bovine’s Day · Phase 4</p>
+      <p className="muted center small pad">Bovine’s Day · Phase 5</p>
     </div>
   )
 }

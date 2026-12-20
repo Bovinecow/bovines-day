@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
-import { Sheet, useUI } from '../components/ui'
+import { Segmented, Sheet, useUI } from '../components/ui'
+import { Lookback } from './Lookback'
 import { addDays, dayKey, occurrences, weekday } from '../lib/schedule'
 import { moveTask, restoreTask, useSettings, useTasks, lastPushCost } from '../lib/store'
 import type { Task } from '../lib/types'
@@ -22,7 +23,7 @@ function dateLabel(key: string) {
   return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 }
 
-export function Week(props: { now: number }) {
+export function Week(props: { now: number; mode: 'ahead' | 'back'; onMode: (m: 'ahead' | 'back') => void }) {
   const settings = useSettings()
   const tasks = useTasks()
   const ui = useUI()
@@ -33,9 +34,11 @@ export function Week(props: { now: number }) {
     const m = new Map<string, Item[]>(days.map((d) => [d, []]))
     for (const t of tasks ?? []) {
       if (t.parentId) continue
-      for (const o of occurrences(t, today, settings.dayStartHour, 7)) m.get(o.day)?.push({ task: t, first: o.first, overdueDays: o.overdueDays })
+      for (const o of occurrences(t, today, settings.dayStartHour, 7))
+        m.get(o.day)?.push({ task: t, first: o.first, overdueDays: o.overdueDays })
     }
-    for (const list of m.values()) list.sort((a, b) => Number(b.first) - Number(a.first) || b.overdueDays - a.overdueDays || a.task.minutes - b.task.minutes)
+    for (const list of m.values())
+      list.sort((a, b) => Number(b.first) - Number(a.first) || b.overdueDays - a.overdueDays || a.task.minutes - b.task.minutes)
     return m
   }, [tasks, today, days, settings.dayStartHour])
 
@@ -53,7 +56,8 @@ export function Week(props: { now: number }) {
     const where = `${dayTitle(to, today)}${to === today || to === addDays(today, 1) ? '' : ` ${dateLabel(to)}`}`
     const cost = later ? await lastPushCost(task.id) : undefined
     const msg = later ? `${task.title} → ${where} (moved later ${count}×)${cost ? ` ${cost}` : ''}` : `${task.title} → ${where}`
-    const shrinkAction = later && count >= settings.pushLimit ? { label: 'Shrink it', run: () => ui.shrink({ ...prev, pushCount: count }) } : undefined
+    const shrinkAction =
+      later && count >= settings.pushLimit ? { label: 'Shrink it', run: () => ui.shrink({ ...prev, pushCount: count }) } : undefined
     ui.toast(msg, () => void restoreTask(prev), shrinkAction)
   }
 
@@ -99,69 +103,87 @@ export function Week(props: { now: number }) {
       <header className="screen-head">
         <h1>Week</h1>
       </header>
-      <p className="muted small week-help">Drag the ⠿ handle to move a task to another day, or tap the task to pick a day. Moving later counts as a push.</p>
+      <div className="week-mode">
+        <Segmented
+          ariaLabel="Week view"
+          value={props.mode}
+          onChange={props.onMode}
+          options={[
+            { value: 'ahead', label: 'Ahead' },
+            { value: 'back', label: 'Look back' },
+          ]}
+        />
+      </div>
+      {props.mode === 'back' ? (
+        <Lookback today={today} />
+      ) : (
+        <>
+          <p className="muted small week-help">
+            Drag the ⠿ handle to move a task to another day, or tap the task to pick a day. Moving later counts as a push.
+          </p>
 
-      {days.map((d) => {
-        const items = byDay.get(d) ?? []
-        const mins = items.reduce((s, i) => s + i.task.minutes, 0)
-        return (
-          <section
-            key={d}
-            data-day={d}
-            className={`week-day ${drag?.over === d ? 'is-over' : ''} ${d === today ? 'is-today' : ''} ${[0, 6].includes(weekday(d)) ? 'is-weekend' : ''}`}
-          >
-            <div className="week-day-head">
-              <h2>
-                {dayTitle(d, today)} <span className="muted">{dateLabel(d)}</span>
-              </h2>
-              {mins > 0 && <span className="week-mins">{mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`}</span>}
-            </div>
-            {items.length === 0 ? (
-              <p className="week-empty">Free</p>
-            ) : (
-              <ul className="week-list">
-                {items.map((it) => (
-                  <li
-                    key={it.task.id + (it.first ? '' : d)}
-                    className={`week-item cat-${it.task.category} ${it.first ? '' : 'is-ghost'} ${drag?.task.id === it.task.id && it.first ? 'is-dragging' : ''}`}
-                  >
-                    {it.first ? (
-                      <span
-                        className="drag-handle"
-                        aria-hidden="true"
-                        onPointerDown={(e) => onHandleDown(e, it.task, d)}
-                        onPointerMove={onHandleMove}
-                        onPointerUp={onHandleUp}
-                        onPointerCancel={() => setDrag(null)}
+          {days.map((d) => {
+            const items = byDay.get(d) ?? []
+            const mins = items.reduce((s, i) => s + i.task.minutes, 0)
+            return (
+              <section
+                key={d}
+                data-day={d}
+                className={`week-day ${drag?.over === d ? 'is-over' : ''} ${d === today ? 'is-today' : ''} ${[0, 6].includes(weekday(d)) ? 'is-weekend' : ''}`}
+              >
+                <div className="week-day-head">
+                  <h2>
+                    {dayTitle(d, today)} <span className="muted">{dateLabel(d)}</span>
+                  </h2>
+                  {mins > 0 && <span className="week-mins">{mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`}</span>}
+                </div>
+                {items.length === 0 ? (
+                  <p className="week-empty">Free</p>
+                ) : (
+                  <ul className="week-list">
+                    {items.map((it) => (
+                      <li
+                        key={it.task.id + (it.first ? '' : d)}
+                        className={`week-item cat-${it.task.category} ${it.first ? '' : 'is-ghost'} ${drag?.task.id === it.task.id && it.first ? 'is-dragging' : ''}`}
                       >
-                        ⠿
-                      </span>
-                    ) : (
-                      <span className="drag-handle is-off" aria-hidden="true">
-                        ↻
-                      </span>
-                    )}
-                    <button
-                      className="week-item-body"
-                      disabled={!it.first}
-                      onClick={() => setMoving({ task: it.task, from: d })}
-                      aria-label={it.first ? `Move ${it.task.title}` : `${it.task.title} (repeat)`}
-                    >
-                      <span className="week-item-title">{it.task.title}</span>
-                      <span className="week-item-meta">
-                        {it.task.minutes}m
-                        {it.overdueDays > 0 && <span className="overdue"> · {it.overdueDays}d overdue</span>}
-                        {(it.task.pushCount ?? 0) > 0 && it.first && <span className="pushed"> · pushed {it.task.pushCount}×</span>}
-                        {!it.first && ' · repeat'}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        )
-      })}
+                        {it.first ? (
+                          <span
+                            className="drag-handle"
+                            aria-hidden="true"
+                            onPointerDown={(e) => onHandleDown(e, it.task, d)}
+                            onPointerMove={onHandleMove}
+                            onPointerUp={onHandleUp}
+                            onPointerCancel={() => setDrag(null)}
+                          >
+                            ⠿
+                          </span>
+                        ) : (
+                          <span className="drag-handle is-off" aria-hidden="true">
+                            ↻
+                          </span>
+                        )}
+                        <button
+                          className="week-item-body"
+                          disabled={!it.first}
+                          onClick={() => setMoving({ task: it.task, from: d })}
+                          aria-label={it.first ? `Move ${it.task.title}` : `${it.task.title} (repeat)`}
+                        >
+                          <span className="week-item-title">{it.task.title}</span>
+                          <span className="week-item-meta">
+                            {it.task.minutes}m{it.overdueDays > 0 && <span className="overdue"> · {it.overdueDays}d overdue</span>}
+                            {(it.task.pushCount ?? 0) > 0 && it.first && <span className="pushed"> · pushed {it.task.pushCount}×</span>}
+                            {!it.first && ' · repeat'}
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )
+          })}
+        </>
+      )}
 
       {drag && (
         <div className={`drag-ghost cat-${drag.task.category}`} style={{ left: drag.x, top: drag.y }}>

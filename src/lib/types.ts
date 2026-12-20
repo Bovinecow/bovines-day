@@ -37,6 +37,7 @@ export interface Task extends SyncMeta {
   projectDone?: number // big-project progress (Phase 3)
   projectTarget?: number
   pushCount: number // times pushed/moved later since last done
+  pushTotal?: number // all-time pushes / later moves (for insights)
   lastPushDebit?: Record<string, number> // jar points taken by the latest push (refunded on undo)
   snoozeUntil?: string // planned day (push to tomorrow / moved in Week): due exactly then, overriding the schedule
   lastDone?: number // ms timestamp of last full completion
@@ -111,6 +112,14 @@ export interface Checkin extends SyncMeta {
   outcome?: 'started' | 'barrier' | 'closed'
   taskId?: string
   barrier?: string
+  pickKind?: string // which pick was started: easiest / overdue / quickest / chain / idea / another
+}
+
+/** "How was today?" 1 (rough) – 5 (great). One per day; id = `rating-<day>`. */
+export interface Rating extends SyncMeta {
+  day: string
+  score: number
+  at: number
 }
 
 export interface Barrier {
@@ -165,6 +174,10 @@ export interface Settings extends SyncMeta {
   palette: string // unlockable colour theme
   burstStyle: string // unlockable completion burst
   seenUnlocks?: string[] // unlocks already celebrated
+  // Phase 5
+  ratingOn: boolean
+  ratingHour: number // "How was today?" shows from this hour
+  lookbackDay: number // weekday the week-in-review card shows (0 = Sunday)
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -183,6 +196,9 @@ export const DEFAULT_SETTINGS: Settings = {
   freezesPerWeek: 1,
   palette: 'sunrise',
   burstStyle: 'confetti',
+  ratingOn: true,
+  ratingHour: 19,
+  lookbackDay: 0,
   barriers: [
     { id: 'exhausted', label: 'Exhausted', fix: 'Take a nap. Pick a length, lie down, and the timer will wake you.', timers: [20, 90] },
     { id: 'energy', label: 'Pent-up emotion or energy', fix: 'Take your pre-workout, then head to the gym.', timers: [], action: 'task', taskId: 'seed-gym' },

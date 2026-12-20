@@ -306,7 +306,7 @@ export async function pushTask(taskId: string): Promise<Task | undefined> {
   const tomorrow = addDays(dayKey(Date.now(), dayStartHour), 1)
   await db.transaction('rw', db.tasks, db.jars, async () => {
     const lastPushDebit = await debitJars(t)
-    await db.tasks.put(stamp({ ...t, snoozeUntil: tomorrow, pushCount: (t.pushCount ?? 0) + 1, lastPushDebit }))
+    await db.tasks.put(stamp({ ...t, snoozeUntil: tomorrow, pushCount: (t.pushCount ?? 0) + 1, pushTotal: (t.pushTotal ?? 0) + 1, lastPushDebit }))
   })
   requestSync()
   return t
@@ -355,7 +355,15 @@ export async function moveTask(taskId: string, toDay: string, fromDay: string): 
   const later = toDay > fromDay
   await db.transaction('rw', db.tasks, db.jars, async () => {
     const lastPushDebit = later ? await debitJars(t) : undefined
-    await db.tasks.put(stamp({ ...t, snoozeUntil: toDay, pushCount: (t.pushCount ?? 0) + (later ? 1 : 0), lastPushDebit }))
+    await db.tasks.put(
+      stamp({
+        ...t,
+        snoozeUntil: toDay,
+        pushCount: (t.pushCount ?? 0) + (later ? 1 : 0),
+        pushTotal: (t.pushTotal ?? 0) + (later ? 1 : 0),
+        lastPushDebit,
+      }),
+    )
   })
   requestSync()
   return t
@@ -568,4 +576,41 @@ export function inProgressLinks(chains: Chain[], ctx: ChainCtx, tasksById: Map<s
       out.push({ chain, node, task: node.taskId ? tasksById.get(node.taskId) : undefined })
   }
   return out
+}
+
+// ---------- Reflection: nightly rating ----------
+
+export function useRatings(): Map<string, number> | undefined {
+  return useLiveQuery(async () => new Map((await db.ratings.toArray()).filter((r) => !r.deleted).map((r) => [r.day, r.score])), [])
+}
+export async function rateDay(day: string, score: number | null) {
+  const id = `rating-${day}`
+  const cur = await db.ratings.get(id)
+  if (score == null) {
+    if (cur) await db.ratings.put(stamp({ ...cur, deleted: true }))
+  } else await db.ratings.put(stamp({ id, updatedAt: 0, day, score, at: Date.now() }))
+  requestSync()
+}
+
+export function useReflection(): import('./insights').ReflectionData | undefined {
+  return useLiveQuery(async () => {
+    const [cs, tasks, ratings, checkins, chains, chainlogs, jars] = await Promise.all([
+      db.completions.toArray(),
+      db.tasks.toArray(),
+      db.ratings.toArray(),
+      db.checkins.toArray(),
+      db.chains.toArray(),
+      db.chainlogs.toArray(),
+      db.jars.toArray(),
+    ])
+    return {
+      completions: cs.filter((c) => !c.deleted && !c.skipped),
+      tasks: new Map(tasks.map((t) => [t.id, t])),
+      ratings: new Map(ratings.filter((r) => !r.deleted).map((r) => [r.day, r.score])),
+      checkins: checkins.filter((c) => !c.deleted),
+      chains: chains.filter((c) => !c.deleted),
+      chainlogs: chainlogs.filter((l) => !l.deleted),
+      jarUnlocks: jars.filter((j) => !j.deleted).flatMap((j) => (j.unlocks ?? []).map((u) => ({ title: j.title, emoji: j.emoji, at: u.at }))),
+    }
+  }, [])
 }

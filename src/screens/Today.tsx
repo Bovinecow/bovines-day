@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { celebrateBig, celebrateCleared, celebrateDone, lastCelebration } from '../lib/celebrate'
 import { recipeText } from '../lib/motivation'
+import { FacePicker } from '../components/RateDay'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { getMeta, setMeta } from '../lib/db'
+import { weekday as weekdayOf } from '../lib/schedule'
 import { NextLinks } from '../components/NextLinkCard'
 import { chainStatus, litSet } from '../lib/chains'
 import { TaskRow } from '../components/TaskRow'
@@ -15,6 +19,7 @@ import {
   useChainCtx,
   useChains,
   useMotivation,
+  useRatings,
   usePartialCounts,
   useSettings,
   useTasks,
@@ -42,6 +47,13 @@ export function Today(props: { now: number; syncBadge: ReactNode }) {
       ui.toast(`Good day! 🔥 ${mot.current}-day streak`)
     }
   }, [mot, ui])
+  const ratings = useRatings()
+  const hour = new Date(props.now).getHours()
+  const evening = settings.ratingHour > settings.dayStartHour ? hour >= settings.ratingHour || hour < settings.dayStartHour : hour >= settings.ratingHour && hour < settings.dayStartHour
+  const showRating = settings.ratingOn && evening && ratings !== undefined
+  const reviewKey = `lookbackSeen:${today}`
+  const reviewSeen = useLiveQuery(() => getMeta<boolean>(reviewKey), [reviewKey], true)
+  const showReview = weekdayOf(today) === settings.lookbackDay && !reviewSeen
   const chains = useChains()
   const ctx = useChainCtx(today)
   const tasksById = useAllTasksById()
@@ -137,6 +149,34 @@ export function Today(props: { now: number; syncBadge: ReactNode }) {
           <span className="summary-l">done</span>
         </div>
       </section>
+
+      {showReview && (
+        <section className="review-card">
+          <button
+            className="review-main"
+            onClick={() => {
+              void setMeta(reviewKey, true)
+              ui.openLookback()
+            }}
+          >
+            <span className="review-emoji">📖</span>
+            <span>
+              <b>Your week in review is ready</b>
+              <span className="muted small"> What you did, by life area, plus insights.</span>
+            </span>
+          </button>
+          <button className="icon-btn" aria-label="Dismiss" onClick={() => void setMeta(reviewKey, true)}>
+            ×
+          </button>
+        </section>
+      )}
+
+      {showRating && (
+        <section className={`rate-card ${ratings.get(today) ? 'is-rated' : ''}`}>
+          <p className="rate-title">{ratings.get(today) ? 'Thanks. Sleep well.' : 'How was today?'}</p>
+          <FacePicker day={today} value={ratings.get(today)} />
+        </section>
+      )}
 
       {mot && (settings.recipe.chore + settings.recipe.fun + settings.recipe.growth > 0) && (
         <section className={`goodday ${mot.todayMet ? 'is-met' : ''}`} aria-label="Good day progress">

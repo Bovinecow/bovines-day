@@ -45,6 +45,7 @@ export default function App() {
   const [toast, setToast] = useState<Toast | null>(null)
   const [focus, setFocus] = useState<Focus | null>(null)
   const [shrinking, setShrinking] = useState<Task | null>(null)
+  const [weekMode, setWeekMode] = useState<'ahead' | 'back'>('ahead')
   const [next, setNext] = useState<{ links: NextLink[]; key: number } | null>(null)
   const setTab = (t: Tab) => {
     setTabState(t)
@@ -75,6 +76,10 @@ export default function App() {
       toast: showToast,
       start: (target) => setFocus({ kind: 'start', target, key: Date.now() }),
       whatNow: () => setFocus({ kind: 'whatnow', key: Date.now() }),
+      openLookback: () => {
+        setWeekMode('back')
+        setTabState('week')
+      },
       shrink: (t) => setShrinking(t),
       afterDone: (done) => {
         void nextLinksAfter(done).then((links) => {
@@ -96,7 +101,7 @@ export default function App() {
     <UIContext.Provider value={ui}>
       <main className="app">
         {tab === 'today' && <Today now={now} syncBadge={<SyncBadge onClick={() => setTab('settings')} />} />}
-        {tab === 'week' && <Week now={now} />}
+        {tab === 'week' && <Week now={now} mode={weekMode} onMode={setWeekMode} />}
         {tab === 'chains' && <Chains now={now} />}
         {tab === 'rewards' && <Rewards now={now} />}
         {tab === 'tasks' && <Tasks now={now} />}

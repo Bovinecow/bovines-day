@@ -10,6 +10,7 @@ export interface UI {
   /** Something was just finished: show what comes next in its chains. */
   afterDone: (done: { taskId?: string; chainId?: string; nodeId?: string }) => void
   whatNow: () => void
+  openLookback: () => void
   shrink: (task: Task) => void
 }
 export interface ChainStepTarget {
@@ -28,6 +29,7 @@ export const UIContext = createContext<UI>({
   start: () => {},
   afterDone: () => {},
   whatNow: () => {},
+  openLookback: () => {},
   shrink: () => {},
 })
 export const useUI = () => useContext(UIContext)

@@ -53,6 +53,19 @@ Free to run: GitHub Pages hosting + Supabase free tier. No paid APIs.
 - Starter jars: New gym gear (from Gym), Takeout night (chores), Shopping trip (growth).
 - **Unlockable themes and bursts**: Forest (3-day streak), Star bursts (25 things done), Ocean (7-day streak), Lavender (first jar unlocked), Heart bursts (10 good days), Berry (14-day streak), Rainbow bursts (100 things done), Midnight gold (30-day streak). All of these are worked out from your history, so they can't drift between devices.
 
+## Phase 5 (reflection)
+
+- **How was today?** Five faces, one tap, shown on Today from the evening (7pm by default) until the day ends. Tap the same face again to clear it. Missed a night? Tap that day in the look-back.
+- **Week → Look back**: the last 7 days (‹ › for earlier weeks). It shows a day strip with your face, chore/fun/growth dots and gold good days, plus good days, things done, fun and growth, and your average rating. **What you did** is grouped by life area, with the meaningful areas first, and **Wins** lists routines finished and jars unlocked.
+- **Week in review** card on Today every Sunday (Settings → Looking back) opens the look-back.
+- **Insights** (plain counting over all your history):
+  - which mixes of chore, fun and growth line up with your best-rated days;
+  - your best and hardest weekdays, and when chores get done;
+  - what helps you start: start rate, by feeling, "Nah"s, the pick you start most, and the most common thing in the way;
+  - routines finished in the last 30 days, and the tasks you push most.
+
+  Each one says what data it still needs until there's enough.
+
 ## Roadmap decisions (agreed after Phase 1)
 
 - **Phase 2** adds a week/calendar view where tasks can be dragged to any day, alongside
