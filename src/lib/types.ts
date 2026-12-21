@@ -84,10 +84,14 @@ export interface ChainNode {
   taskId?: string
   note?: string // e.g. "while waiting for it to kick in"
   order: number // among siblings
+  energy?: Feeling[] // at a fork: take this path when energy is one of these
 }
+
+export type DayType = 'any' | 'work' | 'free'
 
 export interface Chain extends SyncMeta {
   title: string
+  when?: DayType // work days, days without work, or any day (default)
   nodes: ChainNode[]
   order: number
   createdAt: number
@@ -178,6 +182,10 @@ export interface Settings extends SyncMeta {
   ratingOn: boolean
   ratingHour: number // "How was today?" shows from this hour
   lookbackDay: number // weekday the week-in-review card shows (0 = Sunday)
+  // Work days vs days without work
+  workDays: number[] // usual work weekdays (1 = Mon … 5 = Fri); weekends are never work days
+  noWorkDays: string[] // day keys marked "no work" (holidays, PTO, sick days)
+  recipeFree: Recipe // the good-day recipe on days without work
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -199,6 +207,9 @@ export const DEFAULT_SETTINGS: Settings = {
   ratingOn: true,
   ratingHour: 19,
   lookbackDay: 0,
+  workDays: [1, 2, 3, 4, 5],
+  noWorkDays: [],
+  recipeFree: { chore: 2, fun: 1, growth: 1 },
   barriers: [
     { id: 'exhausted', label: 'Exhausted', fix: 'Take a nap. Pick a length, lie down, and the timer will wake you.', timers: [20, 90] },
     { id: 'energy', label: 'Pent-up emotion or energy', fix: 'Take your pre-workout, then head to the gym.', timers: [], action: 'task', taskId: 'seed-gym' },

@@ -6,6 +6,8 @@ import { WhyLine } from '../components/WhyLine'
 import { celebrateBig, celebrateSome, ringAlarm } from '../lib/celebrate'
 import { db } from '../lib/db'
 import { isChainStep, type StartTarget } from '../components/ui'
+import { asksEnergy, fitsEnergy } from '../lib/chains'
+import type { Feeling } from '../lib/types'
 import { completeTask, creditText, logNode, nextLinksAfter, useSettings, type NextLink } from '../lib/store'
 
 type Phase = 'running' | 'ended' | 'complete' | 'stopped'
@@ -25,6 +27,9 @@ export function StartMode(props: { target: StartTarget; onClose: () => void; onN
   const task = live ?? initialTask
   const [chainNext, setChainNext] = useState<NextLink[]>([])
   const [points, setPoints] = useState('')
+  const [energy, setEnergy] = useState<Feeling | null>(null)
+  const fork = asksEnergy(chainNext.map((l) => l.node))
+  const nextShown = fork && energy ? fitsEnergy(chainNext.map((l) => ({ ...l, energy: l.node.energy })), energy) : chainNext
 
   const total = settings.timerMinutes * 60_000
   const [endAt, setEndAt] = useState(() => Date.now() + total)
@@ -153,8 +158,25 @@ export function StartMode(props: { target: StartTarget; onClose: () => void; onN
               <button className="btn btn-primary btn-lg" onClick={() => props.onStart(parent)}>
                 Now: {parent.title}?
               </button>
+            ) : chainNext.length && phase === 'complete' && fork && !energy ? (
+              <div className="energy-ask is-big">
+                <span className="energy-q">Next comes a fork. Energy right now?</span>
+                <div className="energy-btns">
+                  {(
+                    [
+                      ['low', '🪫 Low'],
+                      ['okay', '🙂 Okay'],
+                      ['good', '⚡ Good'],
+                    ] as const
+                  ).map(([f, label]) => (
+                    <button key={f} className="btn btn-soft" onClick={() => setEnergy(f)}>
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             ) : chainNext.length && phase === 'complete' ? (
-              chainNext.slice(0, 3).map((l) => (
+              nextShown.slice(0, 3).map((l) => (
                 <button
                   key={l.chain.id + l.node.id}
                   className="btn btn-primary btn-lg chain-next-btn"

@@ -47,9 +47,9 @@ export function WhatNow(props: {
   const chainNext = useMemo(() => {
     if (!chains || !ctx) return []
     const seen = new Set<string>()
-    return inProgressLinks(chains, ctx, tasksById)
+    return inProgressLinks(chains, ctx, tasksById, today)
       .flatMap((l) => (l.task && !seen.has(l.task.id) && seen.add(l.task.id) ? [l.task] : []))
-  }, [chains, ctx, tasksById])
+  }, [chains, ctx, tasksById, today])
   // Freeze picks per roll so they don't reshuffle while you look at them.
   const [roll, setRoll] = useState(0)
   const picks: Pick[] = useMemo(

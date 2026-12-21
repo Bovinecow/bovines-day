@@ -67,6 +67,7 @@ export function ChainMap(props: {
               {lv > 0 && <span className="tnode-level">{ROMAN[lv]}</span>}
               <span className="tnode-label">{task?.title ?? node.title}</span>
               {node.note && <span className="tnode-note">{node.note}</span>}
+              {node.energy && <span className="tnode-energy">{node.energy.map((e) => ENERGY_ICON[e]).join(' ')} energy</span>}
             </button>
           )
         })}
@@ -74,3 +75,5 @@ export function ChainMap(props: {
     </div>
   )
 }
+
+const ENERGY_ICON = { low: '🪫', okay: '🙂', good: '⚡' } as const

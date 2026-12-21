@@ -1,4 +1,4 @@
-import { dueState, isWeekend } from './schedule'
+import { dueState, isWorkDay } from './schedule'
 import type { Feeling, Task } from './types'
 
 // Picks three options for "What should I do?": easiest to start, most overdue,
@@ -57,7 +57,7 @@ export function pickThree(
   chainNext: Task[] = [],
 ): Pick[] {
   let pool = all.filter((c) => !exclude.has(c.task.id))
-  const weekend = isWeekend(today)
+  const weekend = !isWorkDay(today) // days without work: more time, bigger chores
 
   // Feeling and day of the week shape what's allowed.
   const light = (c: Candidate) => c.task.friction !== 'dread' && c.task.minutes <= 20

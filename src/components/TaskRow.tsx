@@ -99,7 +99,7 @@ export function TaskRow(props: {
   if (props.showSchedule) meta.push(scheduleLabel(t))
   if (due.state === 'due' || due.state === 'waiting') {
     if (due.overdueDays > 0) meta.push(due.overdueDays === 1 ? '1 day overdue' : `${due.overdueDays} days overdue`)
-    if (due.state === 'waiting') meta.push(t.dayPref === 'weekends' ? 'waiting for the weekend' : 'waiting for a weekday')
+    if (due.state === 'waiting') meta.push(t.dayPref === 'weekends' ? 'waiting for a day without work' : 'waiting for a work day')
   }
   if (due.state === 'later') meta.push(`due ${relativeDay(due.next, props.today)}`)
   if (skipped) meta.push('not needed today')

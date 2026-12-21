@@ -209,8 +209,8 @@ export function TaskEditor(props: { task: Task; isNew: boolean; onClose: () => v
               onChange={(v) => set('dayPref', v)}
               options={[
                 { value: 'any', label: 'Any day' },
-                { value: 'weekdays', label: 'Weekdays' },
-                { value: 'weekends', label: 'Weekends' },
+                { value: 'weekdays', label: 'Work days' },
+                { value: 'weekends', label: 'No-work days' },
               ]}
             />
           </Field>

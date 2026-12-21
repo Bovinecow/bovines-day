@@ -51,7 +51,7 @@ export function Rewards(props: { now: number }) {
           </span>
         </div>
         <p className="muted small streak-recipe">
-          A good day = {recipeText(settings.recipe)}. {m.todayMet ? 'Today counts ✓' : 'Today isn’t over yet.'}
+          A good day = {recipeText(settings.recipe)} on work days, {recipeText(settings.recipeFree)} without work. {m.todayMet ? 'Today counts ✓' : 'Today isn’t over yet.'}
           {m.frozen.length > 0 && ` Saved by a freeze: ${m.frozen.map(shortDay).join(', ')}.`}
         </p>
       </section>

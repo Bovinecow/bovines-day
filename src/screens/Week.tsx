@@ -1,8 +1,8 @@
 import { useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import { Segmented, Sheet, useUI } from '../components/ui'
 import { Lookback } from './Lookback'
-import { addDays, dayKey, occurrences, weekday } from '../lib/schedule'
-import { moveTask, restoreTask, useSettings, useTasks, lastPushCost } from '../lib/store'
+import { addDays, dayKey, isWorkDay, occurrences, weekday } from '../lib/schedule'
+import { moveTask, restoreTask, toggleNoWork, useSettings, useTasks, lastPushCost } from '../lib/store'
 import type { Task } from '../lib/types'
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -135,7 +135,21 @@ export function Week(props: { now: number; mode: 'ahead' | 'back'; onMode: (m: '
                   <h2>
                     {dayTitle(d, today)} <span className="muted">{dateLabel(d)}</span>
                   </h2>
-                  {mins > 0 && <span className="week-mins">{mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`}</span>}
+                  <span className="week-head-right">
+                    {mins > 0 && <span className="week-mins">{mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`}</span>}
+                    {settings.workDays.includes(weekday(d)) ? (
+                      <button
+                        className={`daytype daytype-sm ${isWorkDay(d) ? 'is-work' : 'is-free'}`}
+                        aria-pressed={!isWorkDay(d)}
+                        onClick={() => void toggleNoWork(d)}
+                        title="Tap to switch between work day and no work"
+                      >
+                        {isWorkDay(d) ? '💼 Work' : '🌿 No work'}
+                      </button>
+                    ) : (
+                      <span className="daytype daytype-sm is-free">🌿</span>
+                    )}
+                  </span>
                 </div>
                 {items.length === 0 ? (
                   <p className="week-empty">Free</p>

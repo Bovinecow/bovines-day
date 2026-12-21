@@ -3279,3 +3279,160 @@ textarea.input {
 .lookback .section-title {
   margin-top: 24px;
 }
+
+/* ================= Work days, energy forks, quick add ================= */
+.daytype {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 4px 10px;
+  border-radius: 99px;
+  font-size: 13px;
+  font-weight: 700;
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+.daytype.is-free {
+  background: var(--growth-soft);
+  color: var(--growth);
+}
+.daytype-switch {
+  font-weight: 600;
+  font-size: 11px;
+  opacity: 0.7;
+  text-decoration: underline;
+}
+.daytype-sm {
+  margin-top: 0;
+  padding: 2px 8px;
+  font-size: 12px;
+}
+.week-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.quickadd {
+  margin-top: 12px;
+}
+.quickadd-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 4px 4px 14px;
+  border-radius: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.quickadd-row:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+.quickadd-input {
+  flex: 1;
+  min-width: 0;
+  height: 42px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: 16px;
+}
+.quickadd-input::placeholder {
+  color: var(--text-3);
+}
+.quickadd-btn {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  transition: transform 0.2s var(--spring), opacity 0.2s;
+}
+.quickadd-btn:disabled {
+  opacity: 0.3;
+}
+.quickadd-btn:not(:disabled):active {
+  transform: scale(0.9);
+}
+.quickadd-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+.quickadd-tag {
+  padding: 4px 10px;
+  border-radius: 99px;
+  font-size: 13px;
+  font-weight: 650;
+  background: var(--accent-soft);
+  color: var(--accent);
+  animation: pop-in 0.3s var(--spring);
+}
+.quickadd-tag.is-off {
+  background: var(--surface-2);
+  color: var(--text-3);
+}
+.quickadd-hint {
+  margin: 8px 4px 0;
+  font-size: 13px;
+  color: var(--text-3);
+}
+
+.energy-ask {
+  display: grid;
+  gap: 8px;
+  padding: 4px 0;
+}
+.energy-q {
+  font-weight: 750;
+}
+.energy-btns {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.energy-ask.is-big {
+  justify-items: center;
+  text-align: center;
+}
+.energy-ask.is-big .energy-btns .btn {
+  font-size: 17px;
+  padding: 12px 18px;
+}
+.energy-chosen {
+  justify-self: start;
+  text-decoration: underline;
+}
+.tnode-energy {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+.chain-card-top {
+  flex-wrap: wrap;
+}
+.chain-card-title {
+  margin-right: auto;
+}
+.chain-when {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-2);
+}
+.chain-card.is-off {
+  opacity: 0.6;
+  box-shadow: none;
+}
+.recipe-label {
+  margin: 14px 0 2px;
+  font-weight: 750;
+  font-size: 14px;
+}

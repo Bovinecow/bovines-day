@@ -4,7 +4,7 @@ import { Unlocked, type UnlockMoment } from './components/Unlocked'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './lib/db'
 import { PALETTES, UNLOCKS, unlockedIds } from './lib/motivation'
-import { dayKey } from './lib/schedule'
+import { dayKey, setWorkCalendar } from './lib/schedule'
 import { Rewards } from './screens/Rewards'
 import { NextLinks } from './components/NextLinkCard'
 import { UIContext, type StartTarget, type UI } from './components/ui'
@@ -37,6 +37,9 @@ interface Toast {
 export default function App() {
   const settings = useSettings()
   useApplyTheme(settings)
+  // Work days feed scheduling everywhere; remount screens when they change so every view agrees.
+  setWorkCalendar(settings.workDays, settings.noWorkDays)
+  const calKey = `${settings.workDays.join('')}|${settings.noWorkDays.join(',')}`
   useEffect(() => setSoundEnabled(settings.sound), [settings.sound])
   useEffect(() => setBurstStyle(settings.burstStyle), [settings.burstStyle])
   const now = useNow()
@@ -99,7 +102,7 @@ export default function App() {
 
   return (
     <UIContext.Provider value={ui}>
-      <main className="app">
+      <main className="app" key={calKey}>
         {tab === 'today' && <Today now={now} syncBadge={<SyncBadge onClick={() => setTab('settings')} />} />}
         {tab === 'week' && <Week now={now} mode={weekMode} onMode={setWeekMode} />}
         {tab === 'chains' && <Chains now={now} />}
@@ -149,7 +152,7 @@ export default function App() {
         />
       )}
 
-      {next && !focus && (
+      {next && !focus && tab !== 'today' && (
         <div className="nextlink-float" key={next.key}>
           <NextLinks links={next.links} onClose={() => setNext(null)} />
         </div>

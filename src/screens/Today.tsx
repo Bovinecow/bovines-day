@@ -2,11 +2,12 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { celebrateBig, celebrateCleared, celebrateDone, lastCelebration } from '../lib/celebrate'
 import { recipeText } from '../lib/motivation'
 import { FacePicker } from '../components/RateDay'
+import { QuickAdd } from '../components/QuickAdd'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { getMeta, setMeta } from '../lib/db'
-import { weekday as weekdayOf } from '../lib/schedule'
+import { isWeekend, isWorkDay, weekday as weekdayOf } from '../lib/schedule'
 import { NextLinks } from '../components/NextLinkCard'
-import { chainStatus, litSet } from '../lib/chains'
+import { chainOn, chainStatus, litSet } from '../lib/chains'
 import { TaskRow } from '../components/TaskRow'
 import { IconPlus } from '../components/Icons'
 import { useUI } from '../components/ui'
@@ -20,6 +21,7 @@ import {
   useChains,
   useMotivation,
   useRatings,
+  toggleNoWork,
   usePartialCounts,
   useSettings,
   useTasks,
@@ -35,6 +37,8 @@ export function Today(props: { now: number; syncBadge: ReactNode }) {
   const today = dayKey(props.now, settings.dayStartHour)
   const partials = usePartialCounts(today)
   const pieces = useMemo(() => piecesByParent(tasks ?? []), [tasks])
+  const work = isWorkDay(today)
+  const recipe = work ? settings.recipe : settings.recipeFree
   const mot = useMotivation(today)
   // Just met the good-day recipe (not on app open)? Celebrate the streak.
   const prevMet = useRef<boolean | null>(null)
@@ -59,15 +63,15 @@ export function Today(props: { now: number; syncBadge: ReactNode }) {
   const tasksById = useAllTasksById()
   const { links, starters } = useMemo(() => {
     if (!chains || !ctx) return { links: [], starters: [] }
-    const links = inProgressLinks(chains, ctx, tasksById)
+    const links = inProgressLinks(chains, ctx, tasksById, today)
     // Routines not started today whose first link is a moment you can tap ("Coffee", "Finished cooking").
     const starters = chains.flatMap((chain) =>
-      chainStatus(chain, litSet(chain, ctx)) === 'notStarted'
+      chainOn(chain, today, isWorkDay) && chainStatus(chain, litSet(chain, ctx)) === 'notStarted'
         ? chain.nodes.filter((n) => !n.parentId && n.kind !== 'task').map((node) => ({ chain, node }))
         : [],
     )
     return { links, starters }
-  }, [chains, ctx, tasksById])
+  }, [chains, ctx, tasksById, today])
 
   const { due, done, ideas } = useMemo(() => {
     const due: { t: Task; d: DueState }[] = []
@@ -117,6 +121,21 @@ export function Today(props: { now: number; syncBadge: ReactNode }) {
         <div>
           <p className="eyebrow">{monthDay}</p>
           <h1 className="today-title">{weekday}</h1>
+          {isWeekend(today) || !settings.workDays.includes(weekdayOf(today)) ? (
+            <span className="daytype is-free">🌿 No work today</span>
+          ) : (
+            <button
+              className={`daytype ${work ? 'is-work' : 'is-free'}`}
+              onClick={() => {
+                void toggleNoWork(today)
+                ui.toast(work ? 'No work today: more time, bigger picks, day-off routines.' : 'Back to a work day.')
+              }}
+              aria-pressed={!work}
+              title="Tap to switch"
+            >
+              {work ? '💼 Work day' : '🌿 No work today'} <span className="daytype-switch">switch</span>
+            </button>
+          )}
         </div>
         <div className="today-head-right">
           {mot && (
@@ -132,6 +151,8 @@ export function Today(props: { now: number; syncBadge: ReactNode }) {
         <span className="whatnow-label">What should I do?</span>
         <span className="whatnow-sub">One tiny step, right now</span>
       </button>
+
+      <QuickAdd today={today} />
 
       <section className="summary">
         <div className="summary-stat">
@@ -178,15 +199,15 @@ export function Today(props: { now: number; syncBadge: ReactNode }) {
         </section>
       )}
 
-      {mot && (settings.recipe.chore + settings.recipe.fun + settings.recipe.growth > 0) && (
+      {mot && recipe.chore + recipe.fun + recipe.growth > 0 && (
         <section className={`goodday ${mot.todayMet ? 'is-met' : ''}`} aria-label="Good day progress">
           <div className="goodday-head">
             <span className="goodday-title">{mot.todayMet ? 'Good day ✓' : 'A good day'}</span>
-            <span className="muted small">{mot.todayMet ? `🔥 ${mot.current}-day streak` : recipeText(settings.recipe)}</span>
+            <span className="muted small">{mot.todayMet ? `🔥 ${mot.current}-day streak` : recipeText(recipe)}</span>
           </div>
           <div className="goodday-slots">
             {(['chore', 'fun', 'growth'] as const).flatMap((c) =>
-              Array.from({ length: settings.recipe[c] }, (_, i) => (
+              Array.from({ length: recipe[c] }, (_, i) => (
                 <span key={c + i} className={`goodday-slot cat-${c} ${mot.todayCounts[c] > i ? 'is-filled' : ''}`}>
                   <span className="goodday-dot" />
                   {c}

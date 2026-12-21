@@ -1,10 +1,10 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, newId } from './db'
-import { addDays, dayKey } from './schedule'
+import { addDays, dayKey, isWorkDay } from './schedule'
 import { requestSync } from './sync'
-import { chainStatus, litSet, nextAfterNode, nodeKey, type ChainCtx } from './chains'
+import { chainOn, chainStatus, litSet, nextAfterNode, nodeKey, type ChainCtx } from './chains'
 import { subtasksOf } from './subtasks'
-import { creditFor, emptyCounts, pushCost, streaks, type DayCounts, type StreakInfo } from './motivation'
+import { creditFor, dayRecipe, emptyCounts, pushCost, streaks, type DayCounts, type StreakInfo } from './motivation'
 import {
   DEFAULT_SETTINGS,
   type Chain,
@@ -210,7 +210,7 @@ export function useMotivation(today: string): Motivation | undefined {
       if (!byDay.has(c.day)) byDay.set(c.day, emptyCounts())
       byDay.get(c.day)![k]++
     }
-    const info = streaks(byDay, today, s.recipe, s.freezesPerWeek)
+    const info = streaks(byDay, today, dayRecipe(s), s.freezesPerWeek)
     const jarsUnlocked = jars.filter((j) => !j.deleted).reduce((n, j) => n + (j.unlocks?.length ?? 0), 0)
     return { ...info, byDay, todayCounts: byDay.get(today) ?? emptyCounts(), totalDone, jarsUnlocked }
   }, [today])
@@ -553,7 +553,7 @@ export async function nextLinksAfter(done: { taskId?: string; chainId?: string; 
   const byId = new Map(tasks.filter((t) => !t.deleted).map((t) => [t.id, t]))
   const out: NextLink[] = []
   for (const chain of chains) {
-    if (chain.deleted) continue
+    if (chain.deleted || !chainOn(chain, today, isWorkDay)) continue
     const lit = litSet(chain, ctx)
     const finished = chain.nodes.filter(
       (n) => (done.taskId && n.kind === 'task' && n.taskId === done.taskId) || (done.chainId === chain.id && n.id === done.nodeId),
@@ -567,9 +567,10 @@ export async function nextLinksAfter(done: { taskId?: string; chainId?: string; 
 }
 
 /** Next links for chains already in progress today (for Today and the picks). */
-export function inProgressLinks(chains: Chain[], ctx: ChainCtx, tasksById: Map<string, Task>): NextLink[] {
+export function inProgressLinks(chains: Chain[], ctx: ChainCtx, tasksById: Map<string, Task>, today?: string): NextLink[] {
   const out: NextLink[] = []
   for (const chain of chains) {
+    if (today && !chainOn(chain, today, isWorkDay)) continue
     const lit = litSet(chain, ctx)
     if (chainStatus(chain, lit) !== 'inProgress') continue
     for (const node of chain.nodes.filter((n) => !lit.has(n.id) && n.parentId && lit.has(n.parentId)))
@@ -613,4 +614,16 @@ export function useReflection(): import('./insights').ReflectionData | undefined
       jarUnlocks: jars.filter((j) => !j.deleted).flatMap((j) => (j.unlocks ?? []).map((u) => ({ title: j.title, emoji: j.emoji, at: u.at }))),
     }
   }, [])
+}
+
+// ---------- Work days ----------
+
+/** Mark a usual work day as "no work" (or back). Old marks are kept a year for streak history. */
+export async function toggleNoWork(day: string) {
+  const s = await getSettings()
+  const cutoff = addDays(day, -400)
+  const set = new Set(s.noWorkDays.filter((d) => d >= cutoff))
+  if (set.has(day)) set.delete(day)
+  else set.add(day)
+  await saveSettings({ noWorkDays: [...set].sort() })
 }

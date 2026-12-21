@@ -120,10 +120,40 @@ export function Settings() {
       </section>
 
       <section className="card">
+        <h2 className="card-title">Work days</h2>
+        <p className="muted small">Days you have work. Weekends never count. Mark a holiday or day off with the switch on Today, or ahead of time in Week.</p>
+        <div className="weekdays" role="group" aria-label="Usual work days">
+          {[1, 2, 3, 4, 5].map((d) => (
+            <button
+              key={d}
+              type="button"
+              className="weekday"
+              aria-pressed={s.workDays.includes(d)}
+              onClick={() => saveSettings({ workDays: s.workDays.includes(d) ? s.workDays.filter((x) => x !== d) : [...s.workDays, d].sort() })}
+            >
+              {['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'][d]}
+            </button>
+          ))}
+        </div>
+      </section>
+
+      <section className="card">
         <h2 className="card-title">A good day</h2>
         <p className="muted small">What a day needs to count toward your streak. “Did some” counts; “Not needed” doesn’t.</p>
+        <p className="recipe-label">On work days</p>
         {(['chore', 'fun', 'growth'] as const).map((c) => (
           <NumberRow key={c} label={c[0].toUpperCase() + c.slice(1)} value={s.recipe[c]} min={0} max={5} onChange={(v) => saveSettings({ recipe: { ...s.recipe, [c]: v } })} />
+        ))}
+        <p className="recipe-label">On days without work</p>
+        {(['chore', 'fun', 'growth'] as const).map((c) => (
+          <NumberRow
+            key={'f' + c}
+            label={c[0].toUpperCase() + c.slice(1)}
+            value={s.recipeFree[c]}
+            min={0}
+            max={5}
+            onChange={(v) => saveSettings({ recipeFree: { ...s.recipeFree, [c]: v } })}
+          />
         ))}
         <NumberRow label="Streak freezes per week" value={s.freezesPerWeek} min={0} max={3} onChange={(v) => saveSettings({ freezesPerWeek: v })} />
       </section>

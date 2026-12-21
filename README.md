@@ -66,6 +66,19 @@ Free to run: GitHub Pages hosting + Supabase free tier. No paid APIs.
 
   Each one says what data it still needs until there's enough.
 
+## Work days, energy forks, quick add (after Phase 5)
+
+- **Work days vs no-work days**: you work Mon–Fri by default (Settings → Work days); weekends never count. Today shows 💼 Work day / 🌿 No work today, which you can tap to switch for holidays and sick days. Week lets you mark days ahead.
+- **Days without work mean more time**:
+  - "What should I do?" offers bigger chores.
+  - "Best on" is now Work days / No-work days.
+  - They have their own good-day recipe (default 2 chore + 1 fun + 1 growth).
+- **Routines per day type**: each chain runs on any day, on work days only, or on no-work days only. Only today's routines show on Today and in the picks. Starters:
+  - "Work morning" and "After work → Gym" (work days);
+  - a new **No-work morning**: Wake up → Coffee → **fork**: Eat breakfast (low / okay energy) or Pre-workout → pickup → Gym → Protein shake (good energy).
+- **Energy at the fork**: give each path of a branch an energy level, and the app asks "Energy right now?" there (in the next-step card and in Start Mode), then shows the path that fits.
+- **Quick add** on Today: type and press Enter. It understands `tomorrow`, weekday names (`friday`, `on monday`), `someday`, `fun` / `growth` / `chore`, `15m` / `1h`, `#area` and `#dread`. Each recognised word shows as a chip you can tap to keep it in the title instead.
+
 ## Roadmap decisions (agreed after Phase 1)
 
 - **Phase 2** adds a week/calendar view where tasks can be dragged to any day, alongside

@@ -1,4 +1,4 @@
-import { addDays, diffDays, weekday } from './schedule'
+import { addDays, diffDays, isWorkDay, weekday } from './schedule'
 import type { Category, Recipe } from './types'
 
 // Pure rules for streaks and unlocks (no storage): everything here is derived
@@ -6,6 +6,11 @@ import type { Category, Recipe } from './types'
 
 export type DayCounts = Record<Category, number>
 export const emptyCounts = (): DayCounts => ({ chore: 0, fun: 0, growth: 0 })
+
+/** A recipe, or one that depends on the day (work days vs days without work). */
+export type RecipeFor = Recipe | ((day: string) => Recipe)
+export const recipeOn = (r: RecipeFor, day: string): Recipe => (typeof r === 'function' ? r(day) : r)
+export const dayRecipe = (s: { recipe: Recipe; recipeFree: Recipe }) => (day: string) => (isWorkDay(day) ? s.recipe : s.recipeFree)
 
 export function recipeMet(c: DayCounts | undefined, r: Recipe): boolean {
   if (!c) return r.chore + r.fun + r.growth === 0
@@ -31,7 +36,7 @@ export interface StreakInfo {
  * A missed day is covered by a freeze if the week still has one; freezes
  * spent on a run that breaks anyway are given back.
  */
-export function streaks(byDay: Map<string, DayCounts>, today: string, recipe: Recipe, freezesPerWeek: number): StreakInfo {
+export function streaks(byDay: Map<string, DayCounts>, today: string, recipe: RecipeFor, freezesPerWeek: number): StreakInfo {
   const days = [...byDay.keys()].filter((d) => d <= today).sort()
   const empty = { current: 0, best: 0, goodDays: 0, frozen: [], freezesLeftThisWeek: freezesPerWeek, todayMet: false }
   if (!days.length) return empty
@@ -44,7 +49,7 @@ export function streaks(byDay: Map<string, DayCounts>, today: string, recipe: Re
   const span = diffDays(days[0], today)
   for (let i = 0; i <= span; i++) {
     const d = addDays(days[0], i)
-    if (recipeMet(byDay.get(d), recipe)) {
+    if (recipeMet(byDay.get(d), recipeOn(recipe, d))) {
       cur++
       goodDays++
       best = Math.max(best, cur)
@@ -71,7 +76,7 @@ export function streaks(byDay: Map<string, DayCounts>, today: string, recipe: Re
     goodDays,
     frozen: frozen.concat(pending),
     freezesLeftThisWeek: Math.max(0, freezesPerWeek - (used.get(weekOf(today)) ?? 0)),
-    todayMet: recipeMet(byDay.get(today), recipe),
+    todayMet: recipeMet(byDay.get(today), recipeOn(recipe, today)),
   }
 }
 

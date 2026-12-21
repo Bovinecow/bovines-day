@@ -1,4 +1,4 @@
-import type { Chain, ChainNode } from './types'
+import type { Chain, ChainNode, Feeling } from './types'
 
 // Chains (routines) as skill trees. Pure logic here; storage lives in store.ts.
 // A node is "lit" when done today. Next = unlit nodes whose parent is lit (or
@@ -139,4 +139,20 @@ export function moveAmongSiblings(nodes: ChainNode[], id: string, dir: -1 | 1): 
   const order = sibs.map((s) => s.id)
   ;[order[i], order[j]] = [order[j], order[i]]
   return nodes.map((x) => (x.parentId === n.parentId ? { ...x, order: order.indexOf(x.id) } : x))
+}
+
+// ---------- Day types and energy forks ----------
+
+/** Does this routine apply on this day (work days / days without work / any)? */
+export function chainOn(chain: Chain, day: string, isWork: (d: string) => boolean): boolean {
+  return !chain.when || chain.when === 'any' || (chain.when === 'work') === isWork(day)
+}
+
+/** A fork where at least one path says which energy level it's for. */
+export function asksEnergy(nodes: { energy?: Feeling[] }[]): boolean {
+  return nodes.length > 1 && nodes.some((n) => n.energy?.length)
+}
+/** Paths that fit the energy you have (paths without an energy label always fit). */
+export function fitsEnergy<T extends { energy?: Feeling[] }>(nodes: T[], e: Feeling): T[] {
+  return nodes.filter((n) => !n.energy?.length || n.energy.includes(e))
 }

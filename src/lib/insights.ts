@@ -1,7 +1,7 @@
 import { isComplete, litSet, nodeKey, type ChainCtx } from './chains'
 import { addDays, weekday } from './schedule'
-import type { Category, Chain, ChainLog, Checkin, Completion, Recipe, Task } from './types'
-import { recipeMet, type DayCounts } from './motivation'
+import type { Category, Chain, ChainLog, Checkin, Completion, Task } from './types'
+import { recipeMet, recipeOn, type DayCounts, type RecipeFor } from './motivation'
 
 // Reflection: the weekly look-back and plain-counting insights. No AI.
 
@@ -74,14 +74,14 @@ export interface Lookback {
   unlocks: { title: string; emoji: string; at: number }[]
 }
 
-export function lookback(d: ReflectionData, end: string, recipe: Recipe, dayStartHour: number): Lookback {
+export function lookback(d: ReflectionData, end: string, recipe: RecipeFor, dayStartHour: number): Lookback {
   const start = addDays(end, -6)
   const span = Array.from({ length: 7 }, (_, i) => addDays(start, i))
   const counts = countsByDay(d)
   const inWeek = d.completions.filter((c) => c.day >= start && c.day <= end)
   const days = span.map((day) => {
     const c = counts.get(day) ?? { chore: 0, fun: 0, growth: 0 }
-    return { day, counts: c, good: recipeMet(c, recipe), rating: d.ratings.get(day), done: inWeek.filter((x) => x.day === day && !x.subId).length }
+    return { day, counts: c, good: recipeMet(c, recipeOn(recipe, day)), rating: d.ratings.get(day), done: inWeek.filter((x) => x.day === day && !x.subId).length }
   })
   const areas = new Map<string, Map<string, { title: string; n: number; category: Category }>>()
   for (const c of inWeek) {
@@ -137,7 +137,7 @@ export interface Insight {
 
 const MIN_RATED = 5
 
-export function insights(d: ReflectionData, today: string, recipe: Recipe): Insight[] {
+export function insights(d: ReflectionData, today: string, recipe: RecipeFor): Insight[] {
   return [mixes(d, today, recipe), weekdays(d, today), starting(d), routinesAndPushes(d, today)]
 }
 
@@ -148,14 +148,14 @@ function signature(c: DayCounts | undefined) {
   return has.length === 1 ? `${has[0]} only` : has.join(' + ')
 }
 
-function mixes(d: ReflectionData, today: string, recipe: Recipe): Insight {
+function mixes(d: ReflectionData, today: string, recipe: RecipeFor): Insight {
   const counts = countsByDay(d)
   const rated = [...d.ratings].filter(([day]) => day <= today)
   const base = { id: 'mixes', title: 'What your best days have in them' }
   if (rated.length < MIN_RATED) return { ...base, lines: [], waiting: `Rate ${MIN_RATED - rated.length} more ${MIN_RATED - rated.length === 1 ? 'night' : 'nights'} to see this.` }
   const lines: string[] = []
-  const good = rated.filter(([day]) => recipeMet(counts.get(day), recipe)).map(([, s]) => s)
-  const other = rated.filter(([day]) => !recipeMet(counts.get(day), recipe)).map(([, s]) => s)
+  const good = rated.filter(([day]) => recipeMet(counts.get(day), recipeOn(recipe, day))).map(([, s]) => s)
+  const other = rated.filter(([day]) => !recipeMet(counts.get(day), recipeOn(recipe, day))).map(([, s]) => s)
   if (good.length >= 2 && other.length >= 2)
     lines.push(`Good days average ${FACES[Math.round(avg(good))]} ${fmt(avg(good))}, other days ${FACES[Math.round(avg(other))]} ${fmt(avg(other))}.`)
   for (const k of CATS) {

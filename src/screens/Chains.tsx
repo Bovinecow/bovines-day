@@ -5,6 +5,7 @@ import { Field, Segmented, Sheet, useUI, type StartTarget } from '../components/
 import { celebrateCleared, celebrateDone } from '../lib/celebrate'
 import {
   addChild,
+  chainOn,
   chainStatus,
   childrenOf,
   levelOf,
@@ -17,9 +18,9 @@ import {
   type ChainCtx,
 } from '../lib/chains'
 import { newId } from '../lib/db'
-import { dayKey } from '../lib/schedule'
+import { dayKey, isWorkDay } from '../lib/schedule'
 import { completeTask, deleteChain, logNode, saveChain, uncompleteTask, unlogNode, useChainCtx, useChains, useSettings, useTasks } from '../lib/store'
-import type { Chain, ChainNode, NodeKind, Task } from '../lib/types'
+import type { Chain, ChainNode, DayType, NodeKind, Task } from '../lib/types'
 
 const KIND_LABEL: Record<NodeKind, string> = { anchor: 'Anchor', trigger: 'Trigger', step: 'Step', task: 'Task' }
 const KIND_HELP: Record<NodeKind, string> = {
@@ -53,9 +54,11 @@ export function Chains(props: { now: number }) {
           </header>
           <p className="muted small week-help">Routines as skill trees. Finish one step and the next lights up. Steps level up the more days you do them.</p>
           <ul className="chain-list">
-            {chains.map((c) => (
-              <ChainCard key={c.id} chain={c} ctx={ctx} tasksById={tasksById} onOpen={() => setOpenId(c.id)} />
-            ))}
+            {[...chains]
+              .sort((a, b) => Number(chainOn(b, today, isWorkDay)) - Number(chainOn(a, today, isWorkDay)))
+              .map((c) => (
+                <ChainCard key={c.id} chain={c} ctx={ctx} tasksById={tasksById} today={chainOn(c, today, isWorkDay)} onOpen={() => setOpenId(c.id)} />
+              ))}
           </ul>
           <button
             className="fab"
@@ -87,7 +90,7 @@ export function Chains(props: { now: number }) {
   )
 }
 
-function ChainCard(props: { chain: Chain; ctx: ChainCtx; tasksById: Map<string, Task>; onOpen: () => void }) {
+function ChainCard(props: { chain: Chain; ctx: ChainCtx; tasksById: Map<string, Task>; today: boolean; onOpen: () => void }) {
   const { chain, ctx } = props
   const lit = litSet(chain, ctx)
   const status = chainStatus(chain, lit)
@@ -96,10 +99,11 @@ function ChainCard(props: { chain: Chain; ctx: ChainCtx; tasksById: Map<string, 
   const totalLevels = chain.nodes.reduce((s, n) => s + levelOf(nodeDays(chain, n, ctx)).level, 0)
   return (
     <li>
-      <button className={`chain-card is-${status}`} onClick={props.onOpen}>
+      <button className={`chain-card is-${status} ${props.today ? '' : 'is-off'}`} onClick={props.onOpen}>
         <div className="chain-card-top">
           <span className="chain-card-title">{chain.title || 'Untitled chain'}</span>
-          <span className="chain-badge">{status === 'complete' ? 'Done today ✓' : status === 'inProgress' ? `${lit.size} of ${chain.nodes.length}` : 'Not started'}</span>
+          {chain.when && chain.when !== 'any' && <span className="chain-when">{chain.when === 'work' ? '💼 Work days' : '🌿 No-work days'}</span>}
+          <span className="chain-badge">{!props.today ? 'Not today' : status === 'complete' ? 'Done today ✓' : status === 'inProgress' ? `${lit.size} of ${chain.nodes.length}` : 'Not started'}</span>
         </div>
         <div className="chain-dots" aria-hidden="true">
           {chain.nodes.map((n) => (
@@ -273,7 +277,8 @@ function ChainEditor(props: {
   const [editNode, setEditNode] = useState<{ node: ChainNode; parentId?: string; isNew: boolean } | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const tasksById = new Map(props.tasks.map((t) => [t.id, t]))
-  const chain: Chain = { ...props.chain, title, nodes }
+  const [when, setWhen] = useState<DayType>(props.chain.when ?? 'any')
+  const chain: Chain = { ...props.chain, title, nodes, when }
 
   const rows: { node: ChainNode; depth: number; branch: boolean }[] = []
   const walk = (parentId: string | undefined, depth: number) => {
@@ -302,7 +307,22 @@ function ChainEditor(props: {
       </div>
       <div className="editor-body">
         <input className="input input-title" placeholder="Chain name, e.g. After work" value={title} onChange={(e) => setTitle(e.target.value)} />
-        <p className="muted small">Each step leads to the ones indented under it. Add two steps under the same one to make a branch.</p>
+        <Field label="Runs on">
+          <Segmented<DayType>
+            ariaLabel="Runs on"
+            value={when}
+            onChange={setWhen}
+            options={[
+              { value: 'any', label: 'Any day' },
+              { value: 'work', label: 'Work days' },
+              { value: 'free', label: 'No-work days' },
+            ]}
+          />
+        </Field>
+        <p className="muted small">
+          Each step leads to the ones indented under it. Add two steps under the same one to make a branch; give each path an energy level and the
+          app will ask “Energy right now?” at the fork.
+        </p>
         <ul className="outline">
           {rows.map(({ node, depth, branch }) => (
             <li key={node.id} style={{ paddingLeft: depth * 18 }} className={branch ? 'is-branch' : ''}>
@@ -311,6 +331,7 @@ function ChainEditor(props: {
                 <span className="outline-title">
                   {(node.taskId ? tasksById.get(node.taskId)?.title : undefined) ?? (node.title || 'Untitled')}
                   {node.note && <span className="muted small"> · {node.note}</span>}
+                  {node.energy && <span className="muted small"> · {node.energy.join('/')} energy</span>}
                 </span>
               </button>
               <button className="icon-btn outline-add" aria-label="Add a step after this" onClick={() => setEditNode({ node: newNode(), parentId: node.id, isNew: true })}>
@@ -450,6 +471,33 @@ function NodeEditor(props: {
       )}
       <Field label="Note" hint="optional, e.g. while waiting for it to kick in">
         <input className="input" value={n.note ?? ''} onChange={(e) => setN({ ...n, note: e.target.value })} />
+      </Field>
+      <Field label="At a fork, take this path when energy is" hint="leave all off for any energy">
+        <div className="chips wrap">
+          {(
+            [
+              ['low', '🪫 Low'],
+              ['okay', '🙂 Okay'],
+              ['good', '⚡ Good'],
+            ] as const
+          ).map(([f, label]) => {
+            const on = !!n.energy?.includes(f)
+            return (
+              <button
+                key={f}
+                type="button"
+                className="chip"
+                aria-pressed={on}
+                onClick={() => {
+                  const next = on ? (n.energy ?? []).filter((x) => x !== f) : [...(n.energy ?? []), f]
+                  setN({ ...n, energy: next.length ? next : undefined })
+                }}
+              >
+                {label}
+              </button>
+            )
+          })}
+        </div>
       </Field>
     </Sheet>
   )

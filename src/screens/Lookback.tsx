@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { FacePicker } from '../components/RateDay'
 import { Sheet } from '../components/ui'
 import { FACES, insights, lookback } from '../lib/insights'
-import { recipeText } from '../lib/motivation'
+import { dayRecipe } from '../lib/motivation'
 import { addDays, weekday } from '../lib/schedule'
 import { useMotivation, useReflection, useSettings } from '../lib/store'
 
@@ -17,8 +17,8 @@ export function Lookback(props: { today: string }) {
   const [weeksBack, setWeeksBack] = useState(0)
   const [rating, setRating] = useState<string | null>(null)
   const end = addDays(props.today, -7 * weeksBack)
-  const lb = useMemo(() => (data ? lookback(data, end, settings.recipe, settings.dayStartHour) : null), [data, end, settings.recipe, settings.dayStartHour])
-  const ins = useMemo(() => (data ? insights(data, props.today, settings.recipe) : []), [data, props.today, settings.recipe])
+  const lb = useMemo(() => (data ? lookback(data, end, dayRecipe(settings), settings.dayStartHour) : null), [data, end, settings])
+  const ins = useMemo(() => (data ? insights(data, props.today, dayRecipe(settings)) : []), [data, props.today, settings])
   if (!lb || !mot) return null
 
   const range = `${fmtDay(lb.start, { month: 'short', day: 'numeric' })} – ${fmtDay(lb.end, { month: 'short', day: 'numeric' })}`
@@ -57,7 +57,7 @@ export function Lookback(props: { today: string }) {
           </button>
         ))}
       </div>
-      <p className="muted small lb-hint">Dots: chore · fun · growth. Gold days met your recipe ({recipeText(settings.recipe)}). Tap a day to rate it.</p>
+      <p className="muted small lb-hint">Dots: chore · fun · growth. Gold days met your good-day recipe. Tap a day to rate it.</p>
 
       <div className="lb-stats">
         <div>

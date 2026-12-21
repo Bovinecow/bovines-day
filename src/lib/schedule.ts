@@ -35,9 +35,23 @@ export function isWeekend(key: string): boolean {
   return w === 0 || w === 6
 }
 
+// ---- Work days ----
+// A work day = one of your usual work weekdays (Mon–Fri by default) that you
+// haven't marked "no work". Weekends are never work days. Set from settings.
+let workWeekdays = [1, 2, 3, 4, 5]
+let noWork = new Set<string>()
+export function setWorkCalendar(days: number[], noWorkDays: string[]) {
+  workWeekdays = days.filter((d) => d >= 1 && d <= 5)
+  noWork = new Set(noWorkDays)
+}
+export function isWorkDay(key: string): boolean {
+  return workWeekdays.includes(weekday(key)) && !noWork.has(key)
+}
+
+/** 'weekdays' means work days, 'weekends' means days without work (stored names kept for sync). */
 export function prefMatches(pref: DayPref, key: string): boolean {
   if (pref === 'any') return true
-  return pref === 'weekends' ? isWeekend(key) : !isWeekend(key)
+  return pref === 'weekends' ? !isWorkDay(key) : isWorkDay(key)
 }
 
 export type DueState =
