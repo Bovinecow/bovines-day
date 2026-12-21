@@ -5,7 +5,7 @@ import type { Feeling, Task } from './types'
 // quickest. Feeling shifts the mix; weekends allow bigger chores, weekdays
 // lean lighter. No AI: just plain, predictable rules.
 
-export type PickKind = 'chain' | 'easiest' | 'overdue' | 'quickest' | 'idea' | 'another'
+export type PickKind = 'chain' | 'easiest' | 'overdue' | 'quickest' | 'idea' | 'stale' | 'another'
 export interface Pick {
   task: Task
   kind: PickKind
@@ -18,6 +18,7 @@ export const PICK_LABEL: Record<PickKind, string> = {
   overdue: 'Most overdue',
   quickest: 'Quickest',
   idea: 'Something good for you',
+  stale: 'Haven’t done in a while',
   another: 'Another option',
 }
 
@@ -55,6 +56,7 @@ export function pickThree(
   today: string,
   exclude: Set<string>,
   chainNext: Task[] = [],
+  staleDays = 0, // > 0: a fun/growth idea untouched this many days takes the quickest slot
 ): Pick[] {
   let pool = all.filter((c) => !exclude.has(c.task.id))
   const weekend = !isWorkDay(today) // days without work: more time, bigger chores
@@ -102,6 +104,17 @@ export function pickThree(
   if (picks.length < 3) take(byQuick, 'quickest')
   const ORDER: PickKind[] = ['chain', 'easiest', 'overdue', 'quickest']
   picks.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind))
+  // A fun/growth idea you haven't touched in a while gets a seat at the table.
+  if (staleDays > 0) {
+    const stale = staleIdeas(ideas.map((c) => c.task), today, staleDays).find((t) => !used.has(t.id))
+    if (stale) {
+      const qi = picks.findIndex((p) => p.kind === 'quickest')
+      const pick: Pick = { task: stale, kind: 'stale', overdueDays: 0 }
+      if (picks.length < 3) picks.push(pick)
+      else if (qi >= 0) picks[qi] = pick
+      if (picks.includes(pick)) used.add(stale.id)
+    }
+  }
   // Fewer than three chores? Fill with fun/growth ideas, so it's never a dead end.
   while (picks.length < 3 && ideas.some((c) => !used.has(c.task.id))) take(ideas, 'idea')
   // Still short (e.g. nothing overdue): any remaining chore.
@@ -122,3 +135,16 @@ export const TINY_STEPS = [
   'Put one thing back where it belongs',
   'Open a window and take three slow breaths',
 ]
+
+/** Days since you last did a task (or since you added it), counted from today's key. */
+export function daysSince(t: Task, today: string): number {
+  const at = t.lastDone ?? t.createdAt
+  return Math.max(0, Math.floor((Date.parse(`${today}T23:59:59`) - at) / 86400_000))
+}
+
+/** Fun/growth someday ideas untouched for at least `days`, most neglected first. */
+export function staleIdeas(tasks: Task[], today: string, days: number): Task[] {
+  return tasks
+    .filter((t) => !t.deleted && t.type === 'someday' && t.category !== 'chore' && daysSince(t, today) >= days)
+    .sort((a, b) => daysSince(b, today) - daysSince(a, today))
+}

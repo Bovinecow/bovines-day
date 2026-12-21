@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { IconCalendar, IconChain, IconCloud, IconGear, IconList, IconStar, IconSun } from './components/Icons'
+import { IconCalendar, IconChain, IconCloud, IconGear, IconList, IconMic, IconStar, IconSun } from './components/Icons'
 import { Unlocked, type UnlockMoment } from './components/Unlocked'
+import { VoiceSheet, voiceSupported } from './components/Voice'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './lib/db'
 import { PALETTES, UNLOCKS, unlockedIds } from './lib/motivation'
@@ -48,6 +49,7 @@ export default function App() {
   const [toast, setToast] = useState<Toast | null>(null)
   const [focus, setFocus] = useState<Focus | null>(null)
   const [shrinking, setShrinking] = useState<Task | null>(null)
+  const [voice, setVoice] = useState(false)
   const [weekMode, setWeekMode] = useState<'ahead' | 'back'>('ahead')
   const [next, setNext] = useState<{ links: NextLink[]; key: number } | null>(null)
   const setTab = (t: Tab) => {
@@ -157,6 +159,13 @@ export default function App() {
           <NextLinks links={next.links} onClose={() => setNext(null)} />
         </div>
       )}
+
+      {voiceSupported && tab !== 'today' && !focus && (
+        <button className="voice-fab" aria-label="Voice command" onClick={() => setVoice(true)}>
+          <IconMic />
+        </button>
+      )}
+      {voice && <VoiceSheet autoListen onClose={() => setVoice(false)} />}
 
       {moments[0] && <Unlocked key={moments[0].key} moment={moments[0]} onClose={() => setMoments((q) => q.slice(1))} />}
 

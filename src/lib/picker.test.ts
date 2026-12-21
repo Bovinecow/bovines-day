@@ -58,3 +58,14 @@ describe('chain picks', () => {
     expect(picks).toEqual(['chain:gym', 'easiest:easy', 'overdue:dread'])
   })
 })
+
+describe('stale ideas', () => {
+  it('an idea untouched for a week takes the quickest slot', () => {
+    const old = task({ title: 'old idea', category: 'growth', type: 'someday', lastDone: at('2026-11-01') })
+    const r = pickThree(candidates([...all, old], THU, 0), undefined, THU, new Set(), [], 7).map((p) => `${p.kind}:${p.task.title}`)
+    expect(r).toEqual(['easiest:easy', 'overdue:dread', 'stale:old idea'])
+  })
+  it('nothing changes when no idea is stale', () => {
+    expect(pickThree(candidates(all, THU, 0), undefined, THU, new Set(), [], 30).map((p) => p.kind)).toEqual(['easiest', 'overdue', 'quickest'])
+  })
+})

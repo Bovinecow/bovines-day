@@ -71,7 +71,7 @@ export function parseQuick(text: string, today: string, areas: string[], ignore:
     if (used) {
       // "on monday" / "by friday": drop the little word before a day too.
       const prev = keep[keep.length - 1]?.toLowerCase()
-      if ((out.tags[out.tags.length - 1].kind === 'day') && (prev === 'on' || prev === 'by')) keep.pop()
+      if ((out.tags[out.tags.length - 1].kind === 'day') && (prev === 'on' || prev === 'by' || prev === 'to' || prev === 'for')) keep.pop()
     } else keep.push(raw)
   }
   out.title = keep.join(' ')

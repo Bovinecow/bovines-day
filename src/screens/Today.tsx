@@ -3,6 +3,7 @@ import { celebrateBig, celebrateCleared, celebrateDone, lastCelebration } from '
 import { recipeText } from '../lib/motivation'
 import { FacePicker } from '../components/RateDay'
 import { QuickAdd } from '../components/QuickAdd'
+import { NudgeCard } from '../components/NudgeCard'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { getMeta, setMeta } from '../lib/db'
 import { isWeekend, isWorkDay, weekday as weekdayOf } from '../lib/schedule'
@@ -259,6 +260,8 @@ export function Today(props: { now: number; syncBadge: ReactNode }) {
           <p className="muted">Want something fun or meaningful too?</p>
         </section>
       )}
+
+      {settings.nudgeOn && (!work || due.length <= 3 || hour >= 17) && <NudgeCard tasks={tasks} today={today} days={settings.nudgeDays} />}
 
       {ideas.length > 0 && (
         <section>

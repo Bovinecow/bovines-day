@@ -140,3 +140,21 @@ device seeds the same rows and nothing duplicates.
 ## Icons
 
 `scripts/icon.svg` is the source; regenerate PNGs with `node scripts/make-icons.mjs` (needs Playwright).
+
+## Phase 6: voice and someday nudges
+
+**Voice.** Tap the mic in the quick-add bar on Today, or the round mic button on the other tabs, and speak:
+
+| Say | What happens |
+|---|---|
+| "What's next?" / "What should I do?" | Opens What should I do |
+| "Done with laundry" | Ticks it off (works for routine steps too) |
+| "Push dishes" / "Push dishes to Friday" | Pushes to tomorrow, or plans it for that day |
+| "Add vacuum to tomorrow" | Adds a to-do (smart words work, e.g. "someday", "fun", "15 min") |
+| "Start gym" / "Start timer" | Opens Start mode |
+
+If it isn't sure which task you meant, it shows the closest matches to tap. In the quick-add bar, anything that isn't a command is typed into the bar for you to check. Voice uses the browser's own speech recognition (free, Chrome on Android and desktop). It needs an internet connection; the rest of the app works offline.
+
+**Someday nudges.** When a fun or growth idea hasn't been done for a while (7 days by default; Settings → Someday ideas), Today shows one gentle card for it, and What should I do may offer it as "Haven't done in a while". On busy work-day mornings the card waits until the evening.
+
+**Notifications** were left out on purpose. They can be added later.

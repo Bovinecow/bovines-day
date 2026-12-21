@@ -200,6 +200,18 @@ export function Settings() {
       </section>
 
       <section className="card">
+        <h2 className="card-title">Someday ideas</h2>
+        <label className="toggle-row first">
+          <span>
+            Remind me of fun & growth ideas I haven’t done in a while
+            <span className="field-hint">one card on Today at most, and a spot in the picks</span>
+          </span>
+          <input type="checkbox" className="switch" checked={s.nudgeOn} onChange={(e) => saveSettings({ nudgeOn: e.target.checked })} />
+        </label>
+        {s.nudgeOn && <NumberRow label="After" unit="days" value={s.nudgeDays} min={2} max={60} onChange={(v) => saveSettings({ nudgeDays: v })} />}
+      </section>
+
+      <section className="card">
         <h2 className="card-title">Feel</h2>
         <label className="toggle-row first">
           <span>
@@ -249,7 +261,7 @@ export function Settings() {
         </Field>
       </section>
 
-      <p className="muted center small pad">Bovine’s Day · Phase 5</p>
+      <p className="muted center small pad">Bovine’s Day · Phase 6</p>
     </div>
   )
 }

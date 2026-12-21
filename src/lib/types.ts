@@ -186,6 +186,9 @@ export interface Settings extends SyncMeta {
   workDays: number[] // usual work weekdays (1 = Mon … 5 = Fri); weekends are never work days
   noWorkDays: string[] // day keys marked "no work" (holidays, PTO, sick days)
   recipeFree: Recipe // the good-day recipe on days without work
+  // Phase 6
+  nudgeOn: boolean // remind me of fun/growth ideas I haven't done in a while
+  nudgeDays: number
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -210,6 +213,8 @@ export const DEFAULT_SETTINGS: Settings = {
   workDays: [1, 2, 3, 4, 5],
   noWorkDays: [],
   recipeFree: { chore: 2, fun: 1, growth: 1 },
+  nudgeOn: true,
+  nudgeDays: 7,
   barriers: [
     { id: 'exhausted', label: 'Exhausted', fix: 'Take a nap. Pick a length, lie down, and the timer will wake you.', timers: [20, 90] },
     { id: 'energy', label: 'Pent-up emotion or energy', fix: 'Take your pre-workout, then head to the gym.', timers: [], action: 'task', taskId: 'seed-gym' },

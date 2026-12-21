@@ -53,7 +53,7 @@ export function WhatNow(props: {
   // Freeze picks per roll so they don't reshuffle while you look at them.
   const [roll, setRoll] = useState(0)
   const picks: Pick[] = useMemo(
-    () => (tasks ? pickThree(pool, feeling, today, shown, chainNext) : []),
+    () => (tasks ? pickThree(pool, feeling, today, shown, chainNext, settings.nudgeOn ? settings.nudgeDays : 0) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [roll, tasks === undefined, ctx === undefined, chains === undefined, feeling],
   )
