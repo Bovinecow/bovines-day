@@ -43,7 +43,10 @@ export function candidates(tasks: Task[], today: string, dayStartHour: number): 
   }
   // A parent with open pieces: offer the pieces, not the whole thing.
   const parentsWithPieces = new Set(out.filter((c) => c.task.parentId).map((c) => c.task.parentId))
-  return out.filter((c) => !parentsWithPieces.has(c.task.id))
+  const kept = out.filter((c) => !parentsWithPieces.has(c.task.id))
+  // "Later today" tasks stay out of the picks, unless nothing else is due.
+  const isLater = (c: Candidate) => !c.idea && c.task.laterOn === today
+  return kept.some((c) => !c.idea && !isLater(c)) ? kept.filter((c) => !isLater(c)) : kept
 }
 
 /**
@@ -106,7 +109,11 @@ export function pickThree(
   picks.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind))
   // A fun/growth idea you haven't touched in a while gets a seat at the table.
   if (staleDays > 0) {
-    const stale = staleIdeas(ideas.map((c) => c.task), today, staleDays).find((t) => !used.has(t.id))
+    const stale = staleIdeas(
+      ideas.map((c) => c.task),
+      today,
+      staleDays,
+    ).find((t) => !used.has(t.id))
     if (stale) {
       const qi = picks.findIndex((p) => p.kind === 'quickest')
       const pick: Pick = { task: stale, kind: 'stale', overdueDays: 0 }

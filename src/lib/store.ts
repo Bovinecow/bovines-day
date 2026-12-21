@@ -63,6 +63,14 @@ export async function saveTask(task: Task) {
   requestSync()
 }
 
+/** "Later today": set a task aside for this day, or bring it back (`day` undefined). Free, not a push. */
+export async function setLater(id: string, day: string | undefined) {
+  const t = await db.tasks.get(id)
+  if (!t) return
+  await db.tasks.put(stamp({ ...t, laterOn: day }))
+  requestSync()
+}
+
 export async function deleteTask(id: string) {
   const t = await db.tasks.get(id)
   if (!t) return
@@ -103,7 +111,8 @@ export async function completeTask(
     }
     await db.completions.put(stamp(c))
     if (opts.partial) {
-      if (t.projectTarget && !opts.subId) await db.tasks.put(stamp({ ...t, projectDone: Math.min(t.projectTarget, (t.projectDone ?? 0) + 1) }))
+      if (t.projectTarget && !opts.subId)
+        await db.tasks.put(stamp({ ...t, projectDone: Math.min(t.projectTarget, (t.projectDone ?? 0) + 1) }))
     } else {
       const patch: Partial<Task> = { lastDone: now, snoozeUntil: undefined, skipStreak: 0, pushCount: 0 }
       if (t.type === 'one_time') patch.completedAt = now
@@ -120,7 +129,8 @@ export async function completeTask(
 
 // ---------- Reward jars ----------
 
-const feeds = (j: Jar, t: Task) => !j.deleted && (j.taskIds.includes(t.id) || (t.parentId && j.taskIds.includes(t.parentId)) || j.categories.includes(t.category))
+const feeds = (j: Jar, t: Task) =>
+  !j.deleted && (j.taskIds.includes(t.id) || (t.parentId && j.taskIds.includes(t.parentId)) || j.categories.includes(t.category))
 
 /** Adds points to every jar a task feeds. Returns what was added and which jars filled up. */
 async function creditJars(t: Task, opts: { partial?: boolean; subId?: string; oneMoreRound?: boolean }) {
@@ -168,7 +178,10 @@ function emitUnlock(j: Jar) {
 }
 
 export function useJars(): Jar[] | undefined {
-  return useLiveQuery(async () => (await db.jars.toArray()).filter((j) => !j.deleted).sort((a, b) => a.order - b.order || a.createdAt - b.createdAt), [])
+  return useLiveQuery(
+    async () => (await db.jars.toArray()).filter((j) => !j.deleted).sort((a, b) => a.order - b.order || a.createdAt - b.createdAt),
+    [],
+  )
 }
 export async function saveJar(j: Jar) {
   await db.jars.put(stamp(j))
@@ -180,7 +193,20 @@ export async function deleteJar(id: string) {
   requestSync()
 }
 export function blankJar(order: number): Jar {
-  return { id: newId(), updatedAt: 0, title: '', emoji: '🎁', categories: [], taskIds: [], perDone: 10, target: 100, progress: 0, unlocks: [], order, createdAt: Date.now() }
+  return {
+    id: newId(),
+    updatedAt: 0,
+    title: '',
+    emoji: '🎁',
+    categories: [],
+    taskIds: [],
+    perDone: 10,
+    target: 100,
+    progress: 0,
+    unlocks: [],
+    order,
+    createdAt: Date.now(),
+  }
 }
 /** Jars a task feeds, for showing "+10 Takeout night" hints. */
 export function jarsFor(jars: Jar[], t: Task): Jar[] {
@@ -306,7 +332,9 @@ export async function pushTask(taskId: string): Promise<Task | undefined> {
   const tomorrow = addDays(dayKey(Date.now(), dayStartHour), 1)
   await db.transaction('rw', db.tasks, db.jars, async () => {
     const lastPushDebit = await debitJars(t)
-    await db.tasks.put(stamp({ ...t, snoozeUntil: tomorrow, pushCount: (t.pushCount ?? 0) + 1, pushTotal: (t.pushTotal ?? 0) + 1, lastPushDebit }))
+    await db.tasks.put(
+      stamp({ ...t, snoozeUntil: tomorrow, pushCount: (t.pushCount ?? 0) + 1, pushTotal: (t.pushTotal ?? 0) + 1, lastPushDebit }),
+    )
   })
   requestSync()
   return t
@@ -474,7 +502,10 @@ export async function toggleSub(task: Task, subId: string): Promise<'on' | 'off'
 // ---------- Chains ----------
 
 export function useChains(): Chain[] | undefined {
-  return useLiveQuery(async () => (await db.chains.toArray()).filter((c) => !c.deleted).sort((a, b) => a.order - b.order || a.createdAt - b.createdAt), [])
+  return useLiveQuery(
+    async () => (await db.chains.toArray()).filter((c) => !c.deleted).sort((a, b) => a.order - b.order || a.createdAt - b.createdAt),
+    [],
+  )
 }
 
 export async function saveChain(chain: Chain) {
@@ -523,7 +554,9 @@ async function todayKey() {
 /** Mark a non-task node done today. */
 export async function logNode(chainId: string, nodeId: string) {
   const day = await todayKey()
-  const existing = (await db.chainlogs.where('day').equals(day).toArray()).find((l) => !l.deleted && l.chainId === chainId && l.nodeId === nodeId)
+  const existing = (await db.chainlogs.where('day').equals(day).toArray()).find(
+    (l) => !l.deleted && l.chainId === chainId && l.nodeId === nodeId,
+  )
   if (existing) return
   const log: ChainLog = { id: newId(), updatedAt: 0, chainId, nodeId, day, at: Date.now() }
   await db.chainlogs.put(stamp(log))
@@ -611,7 +644,9 @@ export function useReflection(): import('./insights').ReflectionData | undefined
       checkins: checkins.filter((c) => !c.deleted),
       chains: chains.filter((c) => !c.deleted),
       chainlogs: chainlogs.filter((l) => !l.deleted),
-      jarUnlocks: jars.filter((j) => !j.deleted).flatMap((j) => (j.unlocks ?? []).map((u) => ({ title: j.title, emoji: j.emoji, at: u.at }))),
+      jarUnlocks: jars
+        .filter((j) => !j.deleted)
+        .flatMap((j) => (j.unlocks ?? []).map((u) => ({ title: j.title, emoji: j.emoji, at: u.at }))),
     }
   }, [])
 }

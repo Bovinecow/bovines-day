@@ -24,6 +24,20 @@ const all = [easy, quick, dread, big, idea]
 const titles = (feel: Parameters<typeof pickThree>[1], day: string, ex = new Set<string>()) =>
   pickThree(candidates(all, day, 0), feel, day, ex).map((p) => `${p.kind}:${p.task.title}`)
 
+describe('later today', () => {
+  it('keeps set-aside tasks out of the picks while something else is due', () => {
+    const later = { ...quick, laterOn: THU }
+    const ids = candidates([easy, later, dread], THU, 0).map((c) => c.task.title)
+    expect(ids).toEqual(['easy', 'dread'])
+  })
+  it('offers them again when nothing else is due', () => {
+    expect(candidates([{ ...quick, laterOn: THU }], THU, 0).map((c) => c.task.title)).toEqual(['quick'])
+  })
+  it('only counts for the day it was set', () => {
+    expect(candidates([easy, { ...quick, laterOn: '2026-12-16' }], THU, 0)).toHaveLength(2)
+  })
+})
+
 describe('pickThree', () => {
   it('gives easiest, most overdue, quickest', () => {
     expect(titles(undefined, THU)).toEqual(['easiest:easy', 'overdue:dread', 'quickest:quick'])

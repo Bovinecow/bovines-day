@@ -39,6 +39,7 @@ export interface Task extends SyncMeta {
   pushCount: number // times pushed/moved later since last done
   pushTotal?: number // all-time pushes / later moves (for insights)
   lastPushDebit?: Record<string, number> // jar points taken by the latest push (refunded on undo)
+  laterOn?: string // "later today": set aside on this day (free, not a push)
   snoozeUntil?: string // planned day (push to tomorrow / moved in Week): due exactly then, overriding the schedule
   lastDone?: number // ms timestamp of last full completion
   lastSkipped?: number // last time marked "not needed" (restarts the schedule, no credit)

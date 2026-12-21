@@ -54,7 +54,10 @@ export function Today(props: { now: number; syncBadge: ReactNode }) {
   }, [mot, ui])
   const ratings = useRatings()
   const hour = new Date(props.now).getHours()
-  const evening = settings.ratingHour > settings.dayStartHour ? hour >= settings.ratingHour || hour < settings.dayStartHour : hour >= settings.ratingHour && hour < settings.dayStartHour
+  const evening =
+    settings.ratingHour > settings.dayStartHour
+      ? hour >= settings.ratingHour || hour < settings.dayStartHour
+      : hour >= settings.ratingHour && hour < settings.dayStartHour
   const showRating = settings.ratingOn && evening && ratings !== undefined
   const reviewKey = `lookbackSeen:${today}`
   const reviewSeen = useLiveQuery(() => getMeta<boolean>(reviewKey), [reviewKey], true)
@@ -98,6 +101,8 @@ export function Today(props: { now: number; syncBadge: ReactNode }) {
   const date = new Date(props.now - settings.dayStartHour * 3600_000)
   const weekday = date.toLocaleDateString(undefined, { weekday: 'long' })
   const monthDay = date.toLocaleDateString(undefined, { month: 'long', day: 'numeric' })
+  const now = due.filter((x) => x.t.laterOn !== today)
+  const later = due.filter((x) => x.t.laterOn === today)
   const totalMin = due.reduce((s, x) => s + x.t.minutes, 0)
   const doneCount = done.filter((x) => x.d.state === 'doneToday').length
 
@@ -161,7 +166,9 @@ export function Today(props: { now: number; syncBadge: ReactNode }) {
           <span className="summary-l">to do</span>
         </div>
         <div className="summary-stat">
-          <span className="summary-n">{totalMin >= 60 ? `${Math.floor(totalMin / 60)}h${totalMin % 60 ? ` ${totalMin % 60}m` : ''}` : `${totalMin}m`}</span>
+          <span className="summary-n">
+            {totalMin >= 60 ? `${Math.floor(totalMin / 60)}h${totalMin % 60 ? ` ${totalMin % 60}m` : ''}` : `${totalMin}m`}
+          </span>
           <span className="summary-l">estimated</span>
         </div>
         <div className="summary-stat">
@@ -244,16 +251,33 @@ export function Today(props: { now: number; syncBadge: ReactNode }) {
         </section>
       )}
 
-      {due.length > 0 ? (
+      {now.length > 0 && (
         <section>
           <h2 className="section-title">Today</h2>
           <ul className="task-list">
-            {due.map(({ t, d }) => (
+            {now.map(({ t, d }) => (
               <TaskRow key={t.id} task={t} due={d} today={today} pieces={pieces.get(t.id)} partialToday={partials.get(t.id)} />
             ))}
           </ul>
         </section>
-      ) : (
+      )}
+      {now.length === 0 && later.length > 0 && (
+        <section className="all-clear">
+          <p className="all-clear-title">Nothing for right now.</p>
+          <p className="muted">The rest is set aside for later today.</p>
+        </section>
+      )}
+      {later.length > 0 && (
+        <section className="later-group">
+          <h2 className="section-title">Later today</h2>
+          <ul className="task-list">
+            {later.map(({ t, d }) => (
+              <TaskRow key={t.id} task={t} due={d} today={today} pieces={pieces.get(t.id)} partialToday={partials.get(t.id)} />
+            ))}
+          </ul>
+        </section>
+      )}
+      {due.length === 0 && (
         <section className={`all-clear ${cleared ? 'is-cleared' : ''}`}>
           {cleared && <p className="all-clear-badge">List cleared!</p>}
           <p className="all-clear-title">{cleared ? 'You did everything due today.' : 'Chores are clear for today.'}</p>
@@ -261,7 +285,7 @@ export function Today(props: { now: number; syncBadge: ReactNode }) {
         </section>
       )}
 
-      {settings.nudgeOn && (!work || due.length <= 3 || hour >= 17) && <NudgeCard tasks={tasks} today={today} days={settings.nudgeDays} />}
+      {settings.nudgeOn && (!work || now.length <= 3 || hour >= 17) && <NudgeCard tasks={tasks} today={today} days={settings.nudgeDays} />}
 
       {ideas.length > 0 && (
         <section>

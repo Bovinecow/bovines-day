@@ -9,6 +9,7 @@ import {
   pushTask,
   restoreTask,
   saveTask,
+  setLater,
   skipTask,
   toggleSub,
   uncompleteTask,
@@ -89,6 +90,13 @@ export function TaskRow(props: {
     ui.toast(cost ? `${msg} ${cost}` : msg, () => void restoreTask(prev))
   }
 
+  const isLater = t.laterOn === props.today && due.state === 'due'
+  async function later() {
+    await setLater(t.id, props.today)
+    setOpen(false)
+    ui.toast(`Later today: ${t.title}`, () => void setLater(t.id, t.laterOn))
+  }
+
   async function notNeeded() {
     acknowledgeSkip()
     const cid = await skipTask(t.id)
@@ -108,7 +116,9 @@ export function TaskRow(props: {
   const subs = subtasksOf(t)
 
   return (
-    <li className={`task ${done ? 'is-done' : ''} ${skipped ? 'is-skipped' : ''} ${finishing ? 'is-finishing' : ''} cat-${t.category} ${open ? 'is-open' : ''}`}>
+    <li
+      className={`task ${done ? 'is-done' : ''} ${skipped ? 'is-skipped' : ''} ${finishing ? 'is-finishing' : ''} cat-${t.category} ${open ? 'is-open' : ''}`}
+    >
       <div className="task-main">
         <button
           ref={checkRef}
@@ -132,9 +142,7 @@ export function TaskRow(props: {
               </span>
             ))}
             {!!props.partialToday && <span>did some ×{props.partialToday}</span>}
-            {(t.pushCount ?? 0) > 0 && !done && (
-              <span className={`pushed ${pushBlocked ? 'is-max' : ''}`}>pushed {t.pushCount}×</span>
-            )}
+            {(t.pushCount ?? 0) > 0 && !done && <span className={`pushed ${pushBlocked ? 'is-max' : ''}`}>pushed {t.pushCount}×</span>}
           </span>
           {t.projectTarget ? (
             <span className="task-project">
@@ -167,6 +175,16 @@ export function TaskRow(props: {
                 Start
               </button>
             )}
+            {due.state === 'due' &&
+              (isLater ? (
+                <button className="btn btn-soft" onClick={() => void setLater(t.id, undefined)}>
+                  Do it now
+                </button>
+              ) : (
+                <button className="btn btn-soft" onClick={later} title="Still today, just not now. Free, not a push.">
+                  Later today
+                </button>
+              ))}
             {canPush && (
               <button className={`btn ${pushBlocked ? 'btn-warn' : 'btn-soft'}`} onClick={push}>
                 {pushBlocked ? 'Shrink it' : 'Tomorrow'}

@@ -3573,3 +3573,11 @@ textarea.input {
     animation: none;
   }
 }
+
+/* Later today */
+.later-group .task:not(.is-open) {
+  opacity: 0.72;
+}
+.later-group .section-title::before {
+  content: '⏳ ';
+}
