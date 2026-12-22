@@ -3581,3 +3581,106 @@ textarea.input {
 .later-group .section-title::before {
   content: '⏳ ';
 }
+
+/* ---------- "I did…" and auto chains ---------- */
+.idid {
+  margin-top: 10px;
+}
+.idid-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.idid-label {
+  font-weight: 750;
+  font-size: 14px;
+  color: var(--text-2);
+  margin-right: 2px;
+}
+.idid-cat {
+  padding: 7px 12px;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--text);
+  transition: transform 0.15s var(--spring), background 0.15s;
+}
+.idid-cat:active {
+  transform: scale(0.94);
+}
+.idid-cat.cat-chore {
+  --c: var(--chore);
+  --c-soft: var(--chore-soft);
+}
+.idid-cat.cat-fun {
+  --c: var(--fun);
+  --c-soft: var(--fun-soft);
+}
+.idid-cat.cat-growth {
+  --c: var(--growth);
+  --c-soft: var(--growth-soft);
+}
+.idid-cat.is-on {
+  background: var(--c-soft);
+  border-color: var(--c);
+}
+.idid-form {
+  margin-top: 8px;
+  padding: 10px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+}
+.idid-form .quickadd-input {
+  width: 100%;
+}
+.idid-matches {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.idid-match {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  font-weight: 650;
+  color: var(--text);
+}
+.idid-match.is-new {
+  background: transparent;
+  border: 1px dashed var(--line);
+  color: var(--text-2);
+}
+.idid-tick {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 13px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.chain-auto {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent);
+}
+.idid-form .quickadd-input {
+  padding: 0 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+}

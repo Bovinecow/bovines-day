@@ -19,7 +19,18 @@ import {
 } from '../lib/chains'
 import { newId } from '../lib/db'
 import { dayKey, isWorkDay } from '../lib/schedule'
-import { completeTask, deleteChain, logNode, saveChain, uncompleteTask, unlogNode, useChainCtx, useChains, useSettings, useTasks } from '../lib/store'
+import {
+  completeTask,
+  deleteChain,
+  logNode,
+  saveChain,
+  uncompleteTask,
+  unlogNode,
+  useChainCtx,
+  useChains,
+  useSettings,
+  useTasks,
+} from '../lib/store'
 import type { Chain, ChainNode, DayType, NodeKind, Task } from '../lib/types'
 
 const KIND_LABEL: Record<NodeKind, string> = { anchor: 'Anchor', trigger: 'Trigger', step: 'Step', task: 'Task' }
@@ -52,12 +63,21 @@ export function Chains(props: { now: number }) {
           <header className="screen-head">
             <h1>Chains</h1>
           </header>
-          <p className="muted small week-help">Routines as skill trees. Finish one step and the next lights up. Steps level up the more days you do them.</p>
+          <p className="muted small week-help">
+            Routines as skill trees. Finish one step and the next lights up. Steps level up the more days you do them.
+          </p>
           <ul className="chain-list">
             {[...chains]
               .sort((a, b) => Number(chainOn(b, today, isWorkDay)) - Number(chainOn(a, today, isWorkDay)))
               .map((c) => (
-                <ChainCard key={c.id} chain={c} ctx={ctx} tasksById={tasksById} today={chainOn(c, today, isWorkDay)} onOpen={() => setOpenId(c.id)} />
+                <ChainCard
+                  key={c.id}
+                  chain={c}
+                  ctx={ctx}
+                  tasksById={tasksById}
+                  today={chainOn(c, today, isWorkDay)}
+                  onOpen={() => setOpenId(c.id)}
+                />
               ))}
           </ul>
           <button
@@ -102,8 +122,23 @@ function ChainCard(props: { chain: Chain; ctx: ChainCtx; tasksById: Map<string, 
       <button className={`chain-card is-${status} ${props.today ? '' : 'is-off'}`} onClick={props.onOpen}>
         <div className="chain-card-top">
           <span className="chain-card-title">{chain.title || 'Untitled chain'}</span>
-          {chain.when && chain.when !== 'any' && <span className="chain-when">{chain.when === 'work' ? '💼 Work days' : '🌿 No-work days'}</span>}
-          <span className="chain-badge">{!props.today ? 'Not today' : status === 'complete' ? 'Done today ✓' : status === 'inProgress' ? `${lit.size} of ${chain.nodes.length}` : 'Not started'}</span>
+          {chain.auto && (
+            <span className="chain-auto" title="Made automatically from things you do back to back">
+              ✨ Auto
+            </span>
+          )}
+          {chain.when && chain.when !== 'any' && (
+            <span className="chain-when">{chain.when === 'work' ? '💼 Work days' : '🌿 No-work days'}</span>
+          )}
+          <span className="chain-badge">
+            {!props.today
+              ? 'Not today'
+              : status === 'complete'
+                ? 'Done today ✓'
+                : status === 'inProgress'
+                  ? `${lit.size} of ${chain.nodes.length}`
+                  : 'Not started'}
+          </span>
         </div>
         <div className="chain-dots" aria-hidden="true">
           {chain.nodes.map((n) => (
@@ -145,7 +180,11 @@ function ChainView(props: { chain: Chain; ctx: ChainCtx; tasksById: Map<string, 
       </header>
       <h1 className="chain-view-title">{chain.title || 'Untitled chain'}</h1>
       <p className="muted small">
-        {status === 'complete' ? 'Complete today ✓' : status === 'inProgress' ? `${lit.size} of ${chain.nodes.length} done today` : 'Tap the first node when it happens.'}
+        {status === 'complete'
+          ? 'Complete today ✓'
+          : status === 'inProgress'
+            ? `${lit.size} of ${chain.nodes.length} done today`
+            : 'Tap the first node when it happens.'}
       </p>
       {chain.nodes.length ? (
         <ChainMap chain={chain} ctx={ctx} lit={lit} next={next} tasksById={props.tasksById} onNode={setNode} />
@@ -306,7 +345,12 @@ function ChainEditor(props: {
         </button>
       </div>
       <div className="editor-body">
-        <input className="input input-title" placeholder="Chain name, e.g. After work" value={title} onChange={(e) => setTitle(e.target.value)} />
+        <input
+          className="input input-title"
+          placeholder="Chain name, e.g. After work"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+        />
         <Field label="Runs on">
           <Segmented<DayType>
             ariaLabel="Runs on"
@@ -320,28 +364,37 @@ function ChainEditor(props: {
           />
         </Field>
         <p className="muted small">
-          Each step leads to the ones indented under it. Add two steps under the same one to make a branch; give each path an energy level and the
-          app will ask “Energy right now?” at the fork.
+          Each step leads to the ones indented under it. Add two steps under the same one to make a branch; give each path an energy level
+          and the app will ask “Energy right now?” at the fork.
         </p>
         <ul className="outline">
           {rows.map(({ node, depth, branch }) => (
             <li key={node.id} style={{ paddingLeft: depth * 18 }} className={branch ? 'is-branch' : ''}>
               <button className={`outline-node k-${node.kind}`} onClick={() => setEditNode({ node, isNew: false })}>
-                <span className="outline-kind">{node.kind === 'anchor' ? '◆' : node.kind === 'trigger' ? '⚡' : node.kind === 'task' ? '★' : '•'}</span>
+                <span className="outline-kind">
+                  {node.kind === 'anchor' ? '◆' : node.kind === 'trigger' ? '⚡' : node.kind === 'task' ? '★' : '•'}
+                </span>
                 <span className="outline-title">
                   {(node.taskId ? tasksById.get(node.taskId)?.title : undefined) ?? (node.title || 'Untitled')}
                   {node.note && <span className="muted small"> · {node.note}</span>}
                   {node.energy && <span className="muted small"> · {node.energy.join('/')} energy</span>}
                 </span>
               </button>
-              <button className="icon-btn outline-add" aria-label="Add a step after this" onClick={() => setEditNode({ node: newNode(), parentId: node.id, isNew: true })}>
+              <button
+                className="icon-btn outline-add"
+                aria-label="Add a step after this"
+                onClick={() => setEditNode({ node: newNode(), parentId: node.id, isNew: true })}
+              >
                 <IconPlus width={18} height={18} />
               </button>
             </li>
           ))}
         </ul>
         {!rows.length && (
-          <button className="btn btn-primary" onClick={() => setEditNode({ node: { ...newNode(), kind: 'anchor' }, parentId: undefined, isNew: true })}>
+          <button
+            className="btn btn-primary"
+            onClick={() => setEditNode({ node: { ...newNode(), kind: 'anchor' }, parentId: undefined, isNew: true })}
+          >
             Add the first step
           </button>
         )}
@@ -431,7 +484,11 @@ function NodeEditor(props: {
             disabled={!valid}
             onClick={() => {
               const task = props.tasks.find((t) => t.id === n.taskId)
-              props.onSave({ ...n, title: n.kind === 'task' ? (task?.title ?? n.title) : n.title.trim(), note: n.note?.trim() || undefined })
+              props.onSave({
+                ...n,
+                title: n.kind === 'task' ? (task?.title ?? n.title) : n.title.trim(),
+                note: n.note?.trim() || undefined,
+              })
             }}
           >
             {props.isNew ? 'Add' : 'Done'}
@@ -466,7 +523,13 @@ function NodeEditor(props: {
         </Field>
       ) : (
         <Field label="What happens">
-          <input className="input" autoFocus={props.isNew} value={n.title} placeholder="e.g. Take pre-workout" onChange={(e) => setN({ ...n, title: e.target.value })} />
+          <input
+            className="input"
+            autoFocus={props.isNew}
+            value={n.title}
+            placeholder="e.g. Take pre-workout"
+            onChange={(e) => setN({ ...n, title: e.target.value })}
+          />
         </Field>
       )}
       <Field label="Note" hint="optional, e.g. while waiting for it to kick in">

@@ -69,6 +69,7 @@ export interface Completion extends SyncMeta {
   prevSnoozeUntil?: string
   jarCredits?: Record<string, number> // points this added to each jar (for undo)
   jarUnlocked?: string[] // jars this completion filled up
+  logged?: boolean // noted afterwards with "I did…" (not used to spot routines)
 }
 
 // ---------- Chains (routines), drawn as skill trees ----------
@@ -93,6 +94,8 @@ export type DayType = 'any' | 'work' | 'free'
 export interface Chain extends SyncMeta {
   title: string
   when?: DayType // work days, days without work, or any day (default)
+  auto?: string // made automatically from this routine (task ids joined by ">"); kept on delete so it isn't made again
+  autoNo?: string[] // longer routines you undid growing into (don't grow into them again)
   nodes: ChainNode[]
   order: number
   createdAt: number
@@ -190,6 +193,10 @@ export interface Settings extends SyncMeta {
   // Phase 6
   nudgeOn: boolean // remind me of fun/growth ideas I haven't done in a while
   nudgeDays: number
+  // Auto chains
+  autoChainOn: boolean // turn things I do back to back into chains
+  autoChainGap: number // minutes between one thing and the next
+  autoChainDays: number // on this many different days (within two weeks)
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -216,6 +223,9 @@ export const DEFAULT_SETTINGS: Settings = {
   recipeFree: { chore: 2, fun: 1, growth: 1 },
   nudgeOn: true,
   nudgeDays: 7,
+  autoChainOn: true,
+  autoChainGap: 30,
+  autoChainDays: 3,
   barriers: [
     { id: 'exhausted', label: 'Exhausted', fix: 'Take a nap. Pick a length, lie down, and the timer will wake you.', timers: [20, 90] },
     { id: 'energy', label: 'Pent-up emotion or energy', fix: 'Take your pre-workout, then head to the gym.', timers: [], action: 'task', taskId: 'seed-gym' },

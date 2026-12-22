@@ -10,7 +10,19 @@ import { Rewards } from './screens/Rewards'
 import { NextLinks } from './components/NextLinkCard'
 import { UIContext, type StartTarget, type UI } from './components/ui'
 import { setBurstStyle, setSoundEnabled } from './lib/celebrate'
-import { blankTask, nextLinksAfter, onJarUnlock, saveSettings, useMotivation, useSettings, type NextLink } from './lib/store'
+import {
+  blankTask,
+  deleteChain,
+  nextLinksAfter,
+  onJarUnlock,
+  saveChain,
+  saveSettings,
+  spotRoutines,
+  useCompletionCount,
+  useMotivation,
+  useSettings,
+  type NextLink,
+} from './lib/store'
 import { useSyncState } from './lib/sync'
 import { useApplyTheme, useNow } from './lib/theme'
 import type { Feeling, Task } from './lib/types'
@@ -61,7 +73,10 @@ export default function App() {
   useEffect(
     () =>
       onJarUnlock((j) =>
-        setMoments((q) => [...q, { key: j.id + Date.now(), art: j.emoji, title: j.title, sub: 'You filled the jar. Go enjoy it, you earned it.' }]),
+        setMoments((q) => [
+          ...q,
+          { key: j.id + Date.now(), art: j.emoji, title: j.title, sub: 'You filled the jar. Go enjoy it, you earned it.' },
+        ]),
       ),
     [],
   )
@@ -101,6 +116,35 @@ export default function App() {
   useEffect(() => {
     window.scrollTo(0, 0)
   }, [tab])
+
+  // Things you keep doing back to back become chains. Look a few seconds after a finish, once the "Done" toast is gone.
+  const doneCount = useCompletionCount()
+  useEffect(() => {
+    if (doneCount === undefined) return
+    const id = setTimeout(async () => {
+      const found = await spotRoutines()
+      if (!found.length) return
+      const { chain, before } = found[0]
+      const msg =
+        found.length > 1
+          ? `🔗 ${found.length} new chains from things you do back to back`
+          : before
+            ? `🔗 Chain grew: ${chain.title}`
+            : `🔗 New chain: ${chain.title}. You do these back to back.`
+      showToast(
+        msg,
+        () =>
+          void Promise.all(
+            found.map((f) =>
+              f.before ? saveChain({ ...f.before, autoNo: [...(f.before.autoNo ?? []), f.chain.auto!] }) : deleteChain(f.chain.id),
+            ),
+          ),
+        { label: 'View', run: () => setTab('chains') },
+      )
+    }, 6000)
+    return () => clearTimeout(id)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doneCount])
 
   return (
     <UIContext.Provider value={ui}>
@@ -251,7 +295,10 @@ function useUnlockWatcher(now: number, dayStartHour: number, show: (m: UnlockMom
     showRef.current(
       fresh.map((u) => ({
         key: u.id,
-        art: u.kind === 'palette' ? `linear-gradient(135deg, ${PALETTES[u.value].swatch[0]} 50%, ${PALETTES[u.value].swatch[1]} 50%)` : BURST_ART[u.value],
+        art:
+          u.kind === 'palette'
+            ? `linear-gradient(135deg, ${PALETTES[u.value].swatch[0]} 50%, ${PALETTES[u.value].swatch[1]} 50%)`
+            : BURST_ART[u.value],
         swatch: u.kind === 'palette',
         title: u.title,
         sub: `For your ${u.need}.`,

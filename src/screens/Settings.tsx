@@ -84,7 +84,12 @@ export function Settings() {
               Dark in the evening
               <span className="field-hint">from {hourLabel(s.eveningDarkHour)}</span>
             </span>
-            <input type="checkbox" className="switch" checked={s.eveningDark} onChange={(e) => saveSettings({ eveningDark: e.target.checked })} />
+            <input
+              type="checkbox"
+              className="switch"
+              checked={s.eveningDark}
+              onChange={(e) => saveSettings({ eveningDark: e.target.checked })}
+            />
           </label>
         )}
         {s.theme === 'system' && s.eveningDark && (
@@ -102,7 +107,14 @@ export function Settings() {
 
       <section className="card">
         <h2 className="card-title">Getting started</h2>
-        <NumberRow label="Start Mode timer" unit="min" value={s.timerMinutes} min={1} max={30} onChange={(v) => saveSettings({ timerMinutes: v })} />
+        <NumberRow
+          label="Start Mode timer"
+          unit="min"
+          value={s.timerMinutes}
+          min={1}
+          max={30}
+          onChange={(v) => saveSettings({ timerMinutes: v })}
+        />
         <NumberRow
           label="“Nah” re-rolls before “What’s in the way?”"
           value={s.rerollLimit}
@@ -121,7 +133,9 @@ export function Settings() {
 
       <section className="card">
         <h2 className="card-title">Work days</h2>
-        <p className="muted small">Days you have work. Weekends never count. Mark a holiday or day off with the switch on Today, or ahead of time in Week.</p>
+        <p className="muted small">
+          Days you have work. Weekends never count. Mark a holiday or day off with the switch on Today, or ahead of time in Week.
+        </p>
         <div className="weekdays" role="group" aria-label="Usual work days">
           {[1, 2, 3, 4, 5].map((d) => (
             <button
@@ -129,7 +143,9 @@ export function Settings() {
               type="button"
               className="weekday"
               aria-pressed={s.workDays.includes(d)}
-              onClick={() => saveSettings({ workDays: s.workDays.includes(d) ? s.workDays.filter((x) => x !== d) : [...s.workDays, d].sort() })}
+              onClick={() =>
+                saveSettings({ workDays: s.workDays.includes(d) ? s.workDays.filter((x) => x !== d) : [...s.workDays, d].sort() })
+              }
             >
               {['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri'][d]}
             </button>
@@ -142,7 +158,14 @@ export function Settings() {
         <p className="muted small">What a day needs to count toward your streak. “Did some” counts; “Not needed” doesn’t.</p>
         <p className="recipe-label">On work days</p>
         {(['chore', 'fun', 'growth'] as const).map((c) => (
-          <NumberRow key={c} label={c[0].toUpperCase() + c.slice(1)} value={s.recipe[c]} min={0} max={5} onChange={(v) => saveSettings({ recipe: { ...s.recipe, [c]: v } })} />
+          <NumberRow
+            key={c}
+            label={c[0].toUpperCase() + c.slice(1)}
+            value={s.recipe[c]}
+            min={0}
+            max={5}
+            onChange={(v) => saveSettings({ recipe: { ...s.recipe, [c]: v } })}
+          />
         ))}
         <p className="recipe-label">On days without work</p>
         {(['chore', 'fun', 'growth'] as const).map((c) => (
@@ -155,7 +178,13 @@ export function Settings() {
             onChange={(v) => saveSettings({ recipeFree: { ...s.recipeFree, [c]: v } })}
           />
         ))}
-        <NumberRow label="Streak freezes per week" value={s.freezesPerWeek} min={0} max={3} onChange={(v) => saveSettings({ freezesPerWeek: v })} />
+        <NumberRow
+          label="Streak freezes per week"
+          value={s.freezesPerWeek}
+          min={0}
+          max={3}
+          onChange={(v) => saveSettings({ freezesPerWeek: v })}
+        />
       </section>
 
       <section className="card">
@@ -208,7 +237,45 @@ export function Settings() {
           </span>
           <input type="checkbox" className="switch" checked={s.nudgeOn} onChange={(e) => saveSettings({ nudgeOn: e.target.checked })} />
         </label>
-        {s.nudgeOn && <NumberRow label="After" unit="days" value={s.nudgeDays} min={2} max={60} onChange={(v) => saveSettings({ nudgeDays: v })} />}
+        {s.nudgeOn && (
+          <NumberRow label="After" unit="days" value={s.nudgeDays} min={2} max={60} onChange={(v) => saveSettings({ nudgeDays: v })} />
+        )}
+      </section>
+
+      <section className="card">
+        <h2 className="card-title">Auto chains</h2>
+        <label className="toggle-row first">
+          <span>
+            Make chains from things I do back to back
+            <span className="field-hint">you’ll see a message with Undo; delete one in Chains and it won’t come back</span>
+          </span>
+          <input
+            type="checkbox"
+            className="switch"
+            checked={s.autoChainOn}
+            onChange={(e) => saveSettings({ autoChainOn: e.target.checked })}
+          />
+        </label>
+        {s.autoChainOn && (
+          <>
+            <NumberRow
+              label="Back to back: within"
+              unit="min"
+              value={s.autoChainGap}
+              min={5}
+              max={120}
+              onChange={(v) => saveSettings({ autoChainGap: v })}
+            />
+            <NumberRow
+              label="On at least"
+              unit="days (in 2 weeks)"
+              value={s.autoChainDays}
+              min={2}
+              max={10}
+              onChange={(v) => saveSettings({ autoChainDays: v })}
+            />
+          </>
+        )}
       </section>
 
       <section className="card">
@@ -331,7 +398,15 @@ function Account() {
         }}
       >
         <p className="muted">Sign in to sync between your phone and computer. We’ll email you a link (no password).</p>
-        <input className="input" type="email" required placeholder="you@example.com" value={addr} onChange={(e) => setAddr(e.target.value)} autoComplete="email" />
+        <input
+          className="input"
+          type="email"
+          required
+          placeholder="you@example.com"
+          value={addr}
+          onChange={(e) => setAddr(e.target.value)}
+          autoComplete="email"
+        />
         <button className="btn btn-primary" disabled={busy || !addr.includes('@')}>
           {busy ? 'Sending…' : 'Email me a sign-in link'}
         </button>
@@ -351,7 +426,14 @@ function Account() {
       <p>
         Check <b>{addr}</b>. Tap the link in the email <i>on this device</i>, or type the code from the email here:
       </p>
-      <input className="input input-code" inputMode="numeric" autoComplete="one-time-code" placeholder="123456" value={code} onChange={(e) => setCode(e.target.value)} />
+      <input
+        className="input input-code"
+        inputMode="numeric"
+        autoComplete="one-time-code"
+        placeholder="123456"
+        value={code}
+        onChange={(e) => setCode(e.target.value)}
+      />
       <div className="row">
         <button className="btn btn-primary" disabled={busy || code.trim().length < 6}>
           Sign in
@@ -412,12 +494,26 @@ function Barriers({ list }: { list: Barrier[] }) {
       <button className="btn btn-soft" onClick={() => setEditing({ id: newId(), label: '', fix: '', timers: [] })}>
         Add a barrier
       </button>
-      {editing && <BarrierEditor barrier={editing} isNew={!list.some((x) => x.id === editing.id)} onSave={save} onDelete={remove} onClose={() => setEditing(null)} />}
+      {editing && (
+        <BarrierEditor
+          barrier={editing}
+          isNew={!list.some((x) => x.id === editing.id)}
+          onSave={save}
+          onDelete={remove}
+          onClose={() => setEditing(null)}
+        />
+      )}
     </>
   )
 }
 
-function BarrierEditor(props: { barrier: Barrier; isNew: boolean; onSave: (b: Barrier) => void; onDelete: (id: string) => void; onClose: () => void }) {
+function BarrierEditor(props: {
+  barrier: Barrier
+  isNew: boolean
+  onSave: (b: Barrier) => void
+  onDelete: (id: string) => void
+  onClose: () => void
+}) {
   const [b, setB] = useState(props.barrier)
   const [timers, setTimers] = useState(props.barrier.timers.join(', '))
   const tasks = useTasks()
@@ -437,7 +533,11 @@ function BarrierEditor(props: { barrier: Barrier; isNew: boolean; onSave: (b: Ba
             </button>
           )}
           <span className="spacer" />
-          <button className="btn btn-primary" disabled={!b.label.trim()} onClick={() => props.onSave({ ...b, label: b.label.trim(), timers: parsed })}>
+          <button
+            className="btn btn-primary"
+            disabled={!b.label.trim()}
+            onClick={() => props.onSave({ ...b, label: b.label.trim(), timers: parsed })}
+          >
             Save
           </button>
         </>
@@ -447,10 +547,22 @@ function BarrierEditor(props: { barrier: Barrier; isNew: boolean; onSave: (b: Ba
         <input className="input" value={b.label} placeholder="e.g. Too cold" onChange={(e) => setB({ ...b, label: e.target.value })} />
       </Field>
       <Field label="The fix">
-        <textarea className="input" rows={3} value={b.fix} placeholder="e.g. Put on a hoodie first." onChange={(e) => setB({ ...b, fix: e.target.value })} />
+        <textarea
+          className="input"
+          rows={3}
+          value={b.fix}
+          placeholder="e.g. Put on a hoodie first."
+          onChange={(e) => setB({ ...b, fix: e.target.value })}
+        />
       </Field>
       <Field label="Timer buttons" hint="minutes, comma-separated">
-        <input className="input" inputMode="numeric" value={timers} placeholder="e.g. 10 or 20, 90" onChange={(e) => setTimers(e.target.value)} />
+        <input
+          className="input"
+          inputMode="numeric"
+          value={timers}
+          placeholder="e.g. 10 or 20, 90"
+          onChange={(e) => setTimers(e.target.value)}
+        />
       </Field>
       <Field label="Also offer">
         <select
@@ -489,13 +601,19 @@ function AreaWhys({ s }: { s: SettingsT }) {
     setSaved(false)
   }
   function save() {
-    const list = text.split('\n').map((x) => x.trim()).filter(Boolean)
+    const list = text
+      .split('\n')
+      .map((x) => x.trim())
+      .filter(Boolean)
     void saveSettings({ areaWhys: { ...(s.areaWhys ?? {}), [area]: list } })
     setSaved(true)
   }
   return (
     <>
-      <p className="muted small">Reasons for each life area. They rotate on every task in that area, mixed with the task’s own reasons. Starter ones are suggestions: replace anything that doesn’t ring true.</p>
+      <p className="muted small">
+        Reasons for each life area. They rotate on every task in that area, mixed with the task’s own reasons. Starter ones are suggestions:
+        replace anything that doesn’t ring true.
+      </p>
       <div className="chips wrap why-areas">
         {s.areas.map((a) => (
           <button key={a} className="chip" aria-pressed={a === area} onClick={() => choose(a)}>

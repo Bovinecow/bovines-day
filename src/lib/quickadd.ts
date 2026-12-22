@@ -25,6 +25,10 @@ const NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 export function parseQuick(text: string, today: string, areas: string[], ignore: Set<string> = new Set()): QuickParse {
   const words = text.trim().split(/\s+/).filter(Boolean)
+  // "20 min" / "1 hour" → one word, read like "20min".
+  for (let i = words.length - 2; i >= 0; i--)
+    if (/^\d+(\.\d+)?$/.test(words[i]) && /^(m|min|mins|minutes?|h|hr|hrs|hours?)[.,!?]?$/i.test(words[i + 1]))
+      words.splice(i, 2, words[i] + words[i + 1])
   const out: QuickParse = { title: '', tags: [] }
   const keep: string[] = []
   for (let i = 0; i < words.length; i++) {
@@ -54,7 +58,7 @@ export function parseQuick(text: string, today: string, areas: string[], ignore:
     } else if (!out.category && (bare === 'chore' || bare === 'fun' || bare === 'growth')) {
       used = tag({ kind: 'category', label: CAT_LABEL[bare] })
       if (used) out.category = bare
-    } else if (!out.minutes && /^\d+(\.\d+)?(m|min|mins|h|hr|hrs)$/.test(bare)) {
+    } else if (!out.minutes && /^\d+(\.\d+)?(m|min|mins|minutes?|h|hr|hrs|hours?)$/.test(bare)) {
       const n = parseFloat(bare)
       const mins = Math.round(/h/.test(bare) ? n * 60 : n)
       if (mins > 0 && mins <= 600) {

@@ -3,6 +3,7 @@ import { celebrateBig, celebrateCleared, celebrateDone, lastCelebration } from '
 import { recipeText } from '../lib/motivation'
 import { FacePicker } from '../components/RateDay'
 import { QuickAdd } from '../components/QuickAdd'
+import { IDid } from '../components/IDid'
 import { NudgeCard } from '../components/NudgeCard'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { getMeta, setMeta } from '../lib/db'
@@ -159,6 +160,7 @@ export function Today(props: { now: number; syncBadge: ReactNode }) {
       </button>
 
       <QuickAdd today={today} />
+      <IDid today={today} />
 
       <section className="summary">
         <div className="summary-stat">

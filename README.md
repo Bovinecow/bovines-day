@@ -158,3 +158,9 @@ If it isn't sure which task you meant, it shows the closest matches to tap. In t
 **Someday nudges.** When a fun or growth idea hasn't been done for a while (7 days by default; Settings → Someday ideas), Today shows one gentle card for it, and What should I do may offer it as "Haven't done in a while". On busy work-day mornings the card waits until the evening.
 
 **Notifications** were left out on purpose. They can be added later.
+
+## Later today, "I did…", auto chains
+
+- **Later today.** Tap a task → Later today. It moves to a Later today group (free, not a push). Do it now brings it back.
+- **I did…** Under the quick-add bar on Today, tap Chore, Fun or Growth and type what you did. Pick a match to tick it off, or press Enter: a close match is ticked off, otherwise it's saved as a new idea in that category and ticked off. It counts toward the good-day recipe like anything else.
+- **Auto chains.** When you finish the same things back to back (each within 30 minutes of the last) on 3 different days in two weeks, the app makes them into a chain (marked ✨ Auto) and tells you, with Undo. Delete or undo one and it won't be made again. Ticks less than 45 seconds apart, and things noted with "I did…", don't count, so ticking off a list afterwards doesn't create chains. Settings → Auto chains changes the minutes and days, or turns it off.

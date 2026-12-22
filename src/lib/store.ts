@@ -4,6 +4,7 @@ import { addDays, dayKey, isWorkDay } from './schedule'
 import { requestSync } from './sync'
 import { chainOn, chainStatus, litSet, nextAfterNode, nodeKey, type ChainCtx } from './chains'
 import { subtasksOf } from './subtasks'
+import { autoChainId, chainHasSequence, findRoutines, grewFrom } from './autochain'
 import { creditFor, dayRecipe, emptyCounts, pushCost, streaks, type DayCounts, type StreakInfo } from './motivation'
 import {
   DEFAULT_SETTINGS,
@@ -81,7 +82,7 @@ export async function deleteTask(id: string) {
 /** Marks a task done (or "did some" when partial). Returns the completion id for undo. */
 export async function completeTask(
   taskId: string,
-  opts: { partial?: boolean; oneMoreRound?: boolean; started?: boolean; subId?: string } = {},
+  opts: { partial?: boolean; oneMoreRound?: boolean; started?: boolean; subId?: string; logged?: boolean } = {},
 ): Promise<string | undefined> {
   const { dayStartHour } = await getSettings()
   const now = Date.now()
@@ -104,6 +105,7 @@ export async function completeTask(
       oneMoreRound: opts.oneMoreRound || undefined,
       started: opts.started || undefined,
       subId: opts.subId,
+      logged: opts.logged || undefined,
       prevLastDone: t.lastDone,
       prevSkipStreak: t.skipStreak,
       prevPushCount: t.pushCount,
@@ -511,6 +513,60 @@ export function useChains(): Chain[] | undefined {
 export async function saveChain(chain: Chain) {
   await db.chains.put(stamp(chain))
   requestSync()
+}
+
+export function useCompletionCount(): number | undefined {
+  return useLiveQuery(() => db.completions.count(), [])
+}
+
+export interface SpottedChain {
+  chain: Chain
+  before?: Chain // the shorter auto chain it grew from (for undo)
+}
+
+/** Turns things you keep doing back to back into chains. Returns what it made or grew. */
+export async function spotRoutines(): Promise<SpottedChain[]> {
+  const s = await getSettings()
+  if (!s.autoChainOn) return []
+  const today = dayKey(Date.now(), s.dayStartHour)
+  const [cs, tasks, chains] = await Promise.all([
+    db.completions.where('day').aboveOrEqual(addDays(today, -14)).toArray(),
+    db.tasks.toArray(),
+    db.chains.toArray(),
+  ])
+  const live = new Map(tasks.filter((t) => !t.deleted && !t.parentId).map((t) => [t.id, t]))
+  const done = cs
+    .filter((c) => !c.deleted && !c.partial && !c.skipped && !c.logged && !c.subId && live.has(c.taskId))
+    .map((c) => ({ taskId: c.taskId, at: c.at, day: c.day }))
+  const out: SpottedChain[] = []
+  for (const r of findRoutines(done, { gapMin: s.autoChainGap, minDays: s.autoChainDays })) {
+    if (chains.some((c) => c.auto === r.key || c.autoNo?.includes(r.key))) continue // made before (and maybe deleted: then you said no)
+    const current = chains.filter((c) => !c.deleted)
+    if (current.some((c) => chainHasSequence(c.nodes, r.taskIds))) continue // you already have this routine
+    const titles = r.taskIds.map((id) => live.get(id)!.title)
+    const nodes: ChainNode[] = r.taskIds.map((taskId, i) => ({
+      id: `n${i}`,
+      parentId: i ? `n${i - 1}` : undefined,
+      kind: 'task',
+      title: titles[i],
+      taskId,
+      order: 0,
+    }))
+    const title = titles.length <= 3 ? titles.join(' → ') : `${titles[0]} → … → ${titles[titles.length - 1]}`
+    // A shorter auto chain you haven't changed can simply grow.
+    const old = current.find(
+      (c) => c.auto && grewFrom(c.auto, r) && c.nodes.length === c.auto.split('>').length && chainHasSequence(c.nodes, c.auto.split('>')),
+    )
+    if (!old && current.some((c) => r.taskIds.every((id) => c.nodes.some((n) => n.taskId === id)))) continue
+    const when = r.days.every((d) => isWorkDay(d)) ? 'work' : r.days.every((d) => !isWorkDay(d)) ? 'free' : 'any'
+    const chain: Chain = old
+      ? { ...old, auto: r.key, nodes, title: old.title === old.nodes.map((n) => n.title).join(' → ') ? title : old.title }
+      : { id: autoChainId(r.key), updatedAt: 0, title, when, nodes, auto: r.key, order: chains.length + out.length, createdAt: Date.now() }
+    await db.chains.put(stamp(chain))
+    out.push({ chain, before: old })
+  }
+  if (out.length) requestSync()
+  return out
 }
 
 export async function deleteChain(id: string) {

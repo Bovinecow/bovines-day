@@ -30,4 +30,9 @@ describe('parseQuick', () => {
   it('unknown #words stay in the title', () => {
     expect(parseQuick('fix #bike', MON, areas).title).toBe('Fix #bike')
   })
+  it('reads "20 min" and "1 hour" written as two words', () => {
+    expect(parseQuick('practiced guitar 20 min', '2026-12-22', ['home'])).toMatchObject({ title: 'Practiced guitar', minutes: 20 })
+    expect(parseQuick('long walk 1 hour', '2026-12-22', ['home'])).toMatchObject({ title: 'Long walk', minutes: 60 })
+    expect(parseQuick('read 5 chapters', '2026-12-22', ['home']).minutes).toBeUndefined()
+  })
 })
