@@ -1,22 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#e57a4c"/>
-      <stop offset="1" stop-color="#c8532f"/>
+      <stop offset="0" stop-color="#6f79ea"/>
+      <stop offset="1" stop-color="#4450c4"/>
     </linearGradient>
     <clipPath id="above"><rect x="0" y="0" width="512" height="338"/></clipPath>
   </defs>
   <rect width="512" height="512" rx="112" fill="url(#bg)"/>
-  <g fill="none" stroke="#fbf1e4" stroke-width="30" stroke-linecap="round">
+  <g fill="none" stroke="#f3f4fd" stroke-width="30" stroke-linecap="round">
     <path d="M176 236 C138 236 114 222 108 180"/>
     <path d="M336 236 C374 236 398 222 404 180"/>
   </g>
-  <circle cx="256" cy="320" r="112" fill="#fbf1e4" clip-path="url(#above)"/>
-  <circle cx="216" cy="276" r="10" fill="#c8532f"/>
-  <circle cx="296" cy="276" r="10" fill="#c8532f"/>
-  <ellipse cx="256" cy="322" rx="46" ry="22" fill="#f2c9b4"/>
-  <circle cx="240" cy="320" r="5" fill="#c8532f"/>
-  <circle cx="272" cy="320" r="5" fill="#c8532f"/>
-  <rect x="96" y="356" width="320" height="22" rx="11" fill="#fbf1e4" opacity="0.9"/>
-  <rect x="156" y="398" width="200" height="22" rx="11" fill="#fbf1e4" opacity="0.55"/>
+  <circle cx="256" cy="320" r="112" fill="#f3f4fd" clip-path="url(#above)"/>
+  <circle cx="216" cy="276" r="10" fill="#4450c4"/>
+  <circle cx="296" cy="276" r="10" fill="#4450c4"/>
+  <ellipse cx="256" cy="322" rx="46" ry="22" fill="#cdd2f7"/>
+  <circle cx="240" cy="320" r="5" fill="#4450c4"/>
+  <circle cx="272" cy="320" r="5" fill="#4450c4"/>
+  <rect x="96" y="356" width="320" height="22" rx="11" fill="#f3f4fd" opacity="0.9"/>
+  <rect x="156" y="398" width="200" height="22" rx="11" fill="#f3f4fd" opacity="0.55"/>
 </svg>
