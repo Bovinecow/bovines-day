@@ -21,7 +21,10 @@ await render('icon-512.png', 512)
 {
   const bgRect = '<rect width="512" height="512" fill="url(#bg)"/>'
   const [head, rest] = svg.split(bgRect)
-  const shrunk = head + bgRect + '<g transform="translate(256 256) scale(0.8) translate(-256 -256)">' + rest.replace('</svg>', '</g></svg>')
+  // The shine stays full size; only the cow shrinks.
+  const gloss = rest.slice(rest.indexOf('<g id="gloss"'), rest.indexOf('</svg>'))
+  const cow = rest.replace(gloss, '').replace('</svg>', '')
+  const shrunk = head + bgRect + '<g transform="translate(256 256) scale(0.8) translate(-256 -256)">' + cow + '</g>' + gloss + '</svg>'
   await page.setViewportSize({ width: 512, height: 512 })
   await page.setContent(`<html><body style="margin:0">${shrunk.replace('<svg ', '<svg width="512" height="512" ')}</body></html>`)
   writeFileSync(new URL('icon-maskable-512.png', out), await page.screenshot())
