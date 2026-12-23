@@ -213,7 +213,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sound: true,
   recipe: { chore: 1, fun: 1, growth: 1 },
   freezesPerWeek: 1,
-  palette: 'sunrise',
+  palette: 'slate',
   burstStyle: 'confetti',
   ratingOn: true,
   ratingHour: 19,

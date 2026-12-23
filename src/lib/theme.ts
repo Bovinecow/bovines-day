@@ -11,7 +11,8 @@ export function resolveDark(s: Settings, now = new Date()): boolean {
   if (s.eveningDark) {
     const h = now.getHours()
     // evening hour until the day rolls over (dayStartHour, e.g. 4am)
-    const evening = s.eveningDarkHour > s.dayStartHour ? h >= s.eveningDarkHour || h < s.dayStartHour : h >= s.eveningDarkHour && h < s.dayStartHour
+    const evening =
+      s.eveningDarkHour > s.dayStartHour ? h >= s.eveningDarkHour || h < s.dayStartHour : h >= s.eveningDarkHour && h < s.dayStartHour
     if (evening) return true
   }
   return systemDark()
@@ -34,7 +35,9 @@ export function useApplyTheme(s: Settings) {
     const dark = resolveDark(s)
     document.documentElement.dataset.theme = dark ? 'dark' : 'light'
     document.documentElement.dataset.palette = s.palette
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? (s.palette === 'midnight' ? '#12111c' : '#15140f') : '#f6f3ec')
+    const bar =
+      s.palette === 'sunrise' ? ['#f6f3ec', '#15140f'] : s.palette === 'midnight' ? ['#eef1f5', '#12111c'] : ['#eef1f5', '#11141b']
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? bar[1] : bar[0])
   }, [s, tick])
 }
 

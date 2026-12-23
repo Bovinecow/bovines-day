@@ -8,16 +8,17 @@
   --tabbar-h: 64px;
   color-scheme: light;
 
-  --bg: #f6f3ec;
+  /* Slate: cool grey-blue with indigo (the main look). Sunrise lives in [data-palette='sunrise']. */
+  --bg: #eef1f5;
   --surface: #ffffff;
-  --surface-2: #efebe2;
-  --line: rgba(40, 32, 20, 0.09);
-  --text: #1f1c17;
-  --text-2: #6d665a;
-  --text-3: #9b9486;
-  --accent: #d0603a;
+  --surface-2: #e4e8ef;
+  --line: rgba(20, 30, 60, 0.09);
+  --text: #1b2230;
+  --text-2: #5d6778;
+  --text-3: #8f98a8;
+  --accent: #4f5bd5;
   --accent-ink: #ffffff;
-  --accent-soft: #f7e1d6;
+  --accent-soft: #e1e4fa;
   --danger: #c2412d;
   --ok: #3f8f62;
   --warn: #b7831c;
@@ -29,22 +30,22 @@
   --growth: #3f8f62;
   --growth-soft: #dcefe2;
 
-  --shadow: 0 1px 2px rgba(40, 32, 20, 0.05), 0 4px 14px rgba(40, 32, 20, 0.05);
-  --shadow-lg: 0 10px 40px rgba(40, 32, 20, 0.18);
+  --shadow: 0 1px 2px rgba(20, 30, 60, 0.05), 0 4px 14px rgba(20, 30, 60, 0.05);
+  --shadow-lg: 0 10px 40px rgba(20, 30, 60, 0.18);
 }
 
 [data-theme='dark'] {
   color-scheme: dark;
-  --bg: #15140f;
-  --surface: #1f1d18;
-  --surface-2: #2a2721;
-  --line: rgba(255, 245, 225, 0.08);
-  --text: #f2eee6;
-  --text-2: #aaa395;
-  --text-3: #7a7468;
-  --accent: #ef8259;
-  --accent-ink: #1b120d;
-  --accent-soft: #3d2519;
+  --bg: #11141b;
+  --surface: #1a1e27;
+  --surface-2: #242a35;
+  --line: rgba(225, 235, 255, 0.08);
+  --text: #eef1f6;
+  --text-2: #9aa3b4;
+  --text-3: #6f7889;
+  --accent: #8b93f0;
+  --accent-ink: #10132a;
+  --accent-soft: #262b4d;
   --danger: #f07a66;
   --ok: #78c597;
   --warn: #e3b25a;
@@ -2441,6 +2442,35 @@ textarea.input {
 }
 
 /* Unlockable colour themes */
+/* Sunrise: the original warm cream + terracotta look. */
+[data-palette='sunrise'] {
+  --bg: #f6f3ec;
+  --surface: #ffffff;
+  --surface-2: #efebe2;
+  --line: rgba(40, 32, 20, 0.09);
+  --text: #1f1c17;
+  --text-2: #6d665a;
+  --text-3: #9b9486;
+  --accent: #d0603a;
+  --accent-ink: #ffffff;
+  --accent-soft: #f7e1d6;
+  --shadow: 0 1px 2px rgba(40, 32, 20, 0.05), 0 4px 14px rgba(40, 32, 20, 0.05);
+  --shadow-lg: 0 10px 40px rgba(40, 32, 20, 0.18);
+}
+[data-palette='sunrise'][data-theme='dark'] {
+  --bg: #15140f;
+  --surface: #1f1d18;
+  --surface-2: #2a2721;
+  --line: rgba(255, 245, 225, 0.08);
+  --text: #f2eee6;
+  --text-2: #aaa395;
+  --text-3: #7a7468;
+  --accent: #ef8259;
+  --accent-ink: #1b120d;
+  --accent-soft: #3d2519;
+  --shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset;
+  --shadow-lg: 0 10px 40px rgba(0, 0, 0, 0.5);
+}
 [data-palette='forest'] {
   --accent: #3f7d4e;
   --accent-soft: #dcebdc;

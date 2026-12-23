@@ -164,3 +164,7 @@ If it isn't sure which task you meant, it shows the closest matches to tap. In t
 - **Later today.** Tap a task → Later today. It moves to a Later today group (free, not a push). Do it now brings it back.
 - **I did…** Under the quick-add bar on Today, tap Chore, Fun or Growth and type what you did. Pick a match to tick it off, or press Enter: a close match is ticked off, otherwise it's saved as a new idea in that category and ticked off. It counts toward the good-day recipe like anything else.
 - **Auto chains.** When you finish the same things back to back (each within 30 minutes of the last) on 3 different days in two weeks, the app makes them into a chain (marked ✨ Auto) and tells you, with Undo. Delete or undo one and it won't be made again. Ticks less than 45 seconds apart, and things noted with "I did…", don't count, so ticking off a list afterwards doesn't create chains. Settings → Auto chains changes the minutes and days, or turns it off.
+
+## Look
+
+The main look is **Slate** (cool grey-blue with indigo). The original warm **Sunrise** look is a starter theme in Rewards → Unlocks; tap it to switch back. Earned themes (Forest, Ocean, …) change the accent on top of either.

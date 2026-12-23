@@ -191,3 +191,11 @@ export async function seedIfNeeded() {
     await setMeta('seedVersion', SEED_VERSION)
   })
 }
+
+/** One time: the main look moved from Sunrise to Slate, so move saved settings along (Sunrise stays pickable in Rewards). */
+export async function moveToSlate() {
+  if (await getMeta<boolean>('paletteSlate')) return
+  const s = await db.settings.get('settings')
+  if (s && s.palette === 'sunrise') await db.settings.put({ ...s, palette: 'slate', updatedAt: Date.now(), dirty: 1 })
+  await setMeta('paletteSlate', true)
+}

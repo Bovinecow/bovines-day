@@ -100,6 +100,7 @@ export interface Unlock {
 }
 
 export const PALETTES: Record<string, { title: string; swatch: string[] }> = {
+  slate: { title: 'Slate', swatch: ['#4f5bd5', '#e1e4fa'] },
   sunrise: { title: 'Sunrise', swatch: ['#d0603a', '#f7e1d6'] },
   forest: { title: 'Forest', swatch: ['#3f7d4e', '#dcebdc'] },
   ocean: { title: 'Ocean', swatch: ['#2f6fa8', '#d9e8f5'] },

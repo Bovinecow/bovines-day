@@ -67,14 +67,17 @@ export function Rewards(props: { now: number }) {
       <h2 className="section-title">Unlocks</h2>
       <p className="muted small week-help">New looks you earn by keeping at it. Tap an unlocked one to use it.</p>
       <ul className="unlock-grid">
-        <UnlockTile
-          title={PALETTES.sunrise.title}
-          need="Starter theme"
-          swatch={PALETTES.sunrise.swatch}
-          open
-          active={settings.palette === 'sunrise'}
-          onUse={() => void saveSettings({ palette: 'sunrise' })}
-        />
+        {(['slate', 'sunrise'] as const).map((id) => (
+          <UnlockTile
+            key={id}
+            title={PALETTES[id].title}
+            need={id === 'slate' ? 'Starter theme' : 'The original look'}
+            swatch={PALETTES[id].swatch}
+            open
+            active={settings.palette === id}
+            onUse={() => void saveSettings({ palette: id })}
+          />
+        ))}
         <UnlockTile
           title="Confetti bursts"
           need="Starter bursts"
