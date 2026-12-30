@@ -43,6 +43,8 @@ export function requestSync(delay = 800) {
 }
 
 export async function syncNow(): Promise<void> {
+  // Right after opening, the saved sign-in may not have been read yet.
+  if (supabase && !session) session = (await supabase.auth.getSession()).data.session
   if (!supabase || !session) return
   if (running) {
     again = true

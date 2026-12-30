@@ -179,8 +179,8 @@ Settings → Google → Connect. Read only, straight from the browser (no server
 
 - Calendar events show in Plan and under Coming up. They're cached on this device only and never synced to Supabase.
 - New Google Tasks (e.g. "Hey Google, add milk to my tasks" through Gemini) become one-time to-dos. The first time you choose which old ones to bring over. Finishing one here doesn't tick it in Google.
-- Google's permission lasts an hour. After that, tap **Update** on Today or Plan to renew it.
-- Google Cloud project "Bovines Day": Calendar and Tasks APIs on, testing mode with a test user, web client with origin `https://bovinecow.github.io`.
+- Google's permission lasts an hour. After that, tap **Update** on Today or Plan to renew it (a quick trip to Google's page and back; no pop-up, since those hang in the installed Android app).
+- Google Cloud project "Bovines Day": Calendar and Tasks APIs on, testing mode with a test user, web client with origin `https://bovinecow.github.io` and redirect URI `https://bovinecow.github.io/bovines-day/` (exact, with the last slash).
 
 ## Parts and the calendar
 

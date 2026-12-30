@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { connectGoogle, disconnectGoogle, fetchGoogle, isLive, loadGoogle, useGoogleLink } from '../lib/google'
+import { connectGoogle, disconnectGoogle, fetchGoogle, finishConnect, isLive, useGoogleLink } from '../lib/google'
 import type { RawTask } from '../lib/googlemap'
 import { deleteTask, getSettings, importGoogleTasks, useSettings } from '../lib/store'
 import { syncNow } from '../lib/sync'
@@ -51,12 +51,25 @@ async function refreshNow(toast: Toast, renew: boolean) {
   return r.added + r.review.length
 }
 
+let lastMessage = '' // why the last try didn't work, for Settings
+
 /** Keeps Google up to date while its permission lasts, whenever the app is opened or looked at again. */
 export function GoogleAuto() {
   const link = useGoogleLink()
   const { toast } = useUI()
   const review = useReview()
   const live = isLive(link)
+  // Just back from Google's page?
+  useEffect(() => {
+    void finishConnect()
+      .then(async (r) => {
+        if (!r) return
+        lastMessage = r.ok ? '' : r.message
+        if (r.message) toast(r.message)
+        if (r.ok) await refreshNow(toast, false)
+      })
+      .catch((e) => toast(e instanceof Error ? e.message : 'Couldn’t reach Google'))
+  }, [toast])
   const fetchedAt = link?.fetchedAt ?? 0
   useEffect(() => {
     if (!live) return
@@ -84,10 +97,6 @@ export function GoogleBar({ now }: { now: number }) {
   const link = useGoogleLink()
   const ui = useUI()
   const [busy, setBusy] = useState(false)
-  const on = !!link
-  useEffect(() => {
-    if (on) void loadGoogle().catch(() => {})
-  }, [on])
   if (!link) return null
   async function update() {
     setBusy(true)
@@ -119,14 +128,12 @@ export function GoogleCard() {
   const ui = useUI()
   const { googleReviewed } = useSettings()
   const [busy, setBusy] = useState(false)
-  const [msg, setMsg] = useState('')
-  useEffect(() => void loadGoogle().catch(() => {}), [])
+  const [msg, setMsg] = useState(lastMessage)
   async function connect() {
     setBusy(true)
     setMsg('')
     try {
-      await refreshNow(ui.toast, true)
-      ui.toast('Google connected')
+      await connectGoogle()
     } catch (e) {
       setMsg(e instanceof Error ? e.message : String(e))
     } finally {

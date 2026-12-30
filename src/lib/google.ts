@@ -2,11 +2,12 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db, getMeta, setMeta } from './db'
 import { toEvent, type GoogleEvent, type RawEvent, type RawTask, unseen } from './googlemap'
 import { addDays, dayKey } from './schedule'
+import { newState, takeReturn } from './googlereturn'
 import { getSettings } from './store'
 
 // Read-only connection to Google Calendar and Google Tasks, straight from the
 // browser. The client ID is public by design. Google's permission lasts an hour;
-// after that a tap is needed to renew it (Google opens and closes a small window).
+// after that a tap is needed to renew it (a quick trip to Google's page and back).
 // The token and calendar stay on this device: neither is synced.
 
 const CLIENT_ID = '823693895963-p4r0tdb7ibd5k40pad39f98s3omqq6in.apps.googleusercontent.com'
@@ -16,32 +17,11 @@ const SCOPE = {
   tasks: 'https://www.googleapis.com/auth/tasks.readonly',
 }
 
-interface TokenReply {
-  access_token?: string
-  expires_in?: string | number
-  scope?: string
-  error?: string
-}
-interface Gis {
-  accounts: {
-    oauth2: {
-      initTokenClient: (o: {
-        client_id: string
-        scope: string
-        prompt?: string
-        callback: (r: TokenReply) => void
-        error_callback: (e: { type?: string }) => void
-      }) => { requestAccessToken: () => void }
-      revoke: (token: string, done?: () => void) => void
-    }
-  }
-}
-const gis = () => (window as unknown as { google?: Gis }).google
-
 export interface GoogleLink {
   token?: string
   until: number // when the token runs out
   scope: string
+  account?: string // which Google account, so renewing skips the chooser; only ever sent to Google
   fetchedAt?: number
   problem?: string
 }
@@ -56,71 +36,55 @@ export function useGoogleEvents(): GoogleEvent[] {
 }
 export const isLive = (l: GoogleLink | null | undefined, now = Date.now()) => !!l?.token && l.until > now + 30_000
 
-let loading: Promise<void> | null = null
-/** Loads Google's sign-in script. Call it before the button is tapped: a late popup gets blocked. */
-export function loadGoogle(): Promise<void> {
-  if (gis()?.accounts?.oauth2) return Promise.resolve()
-  loading ??= new Promise<void>((ok, fail) => {
-    const s = document.createElement('script')
-    s.src = 'https://accounts.google.com/gsi/client'
-    s.async = true
-    s.onload = () => ok()
-    s.onerror = () => {
-      loading = null
-      s.remove()
-      fail(new Error('Couldn’t reach Google. Are you online?'))
-    }
-    document.head.append(s)
-  })
-  return loading
+/** Goes to Google's permission page. Google then opens the app again with its answer. (A pop-up hangs in the installed phone app.) */
+export async function connectGoogle(): Promise<never> {
+  if (!navigator.onLine) throw new Error('You’re offline. Try again once you’re connected.')
+  const before = await getMeta<GoogleLink | null>(LINK)
+  const u = new URL('https://accounts.google.com/o/oauth2/v2/auth')
+  u.search = new URLSearchParams({
+    client_id: CLIENT_ID,
+    redirect_uri: location.origin + import.meta.env.BASE_URL,
+    response_type: 'token',
+    scope: Object.values(SCOPE).join(' '),
+    state: newState(),
+    ...(before?.account ? { login_hint: before.account } : {}),
+  }).toString()
+  location.assign(u)
+  // The page is leaving. If you come back with the back button, let go of the button.
+  return new Promise((_, fail) =>
+    window.addEventListener('pageshow', (e) => e.persisted && fail(new Error('Google wasn’t finished. Try again when you’re ready.')), {
+      once: true,
+    }),
+  )
 }
 
-/** Asks Google for permission. The first time shows its full screen; later it's usually a quick flash. */
-export async function connectGoogle(): Promise<void> {
-  await loadGoogle()
+/** Call at startup: saves the answer if we just came back from Google. */
+export async function finishConnect(): Promise<{ ok: boolean; message: string } | null> {
+  const r = takeReturn()
+  if (!r) return null
+  if (!r.token) return { ok: false, message: r.error! }
   const before = await getMeta<GoogleLink | null>(LINK)
-  const r = await new Promise<TokenReply>((ok, fail) => {
-    gis()!
-      .accounts.oauth2.initTokenClient({
-        client_id: CLIENT_ID,
-        scope: Object.values(SCOPE).join(' '),
-        prompt: before ? '' : undefined,
-        callback: ok,
-        error_callback: (e) =>
-          fail(
-            new Error(
-              e.type === 'popup_failed_to_open'
-                ? 'Your browser blocked Google’s window. Allow pop-ups for this site and try again.'
-                : e.type === 'popup_closed'
-                  ? 'Google’s window was closed before it finished.'
-                  : 'Google couldn’t connect. Try again in a minute.',
-            ),
-          ),
-      })
-      .requestAccessToken()
-  })
-  if (r.error || !r.access_token)
-    throw new Error(
-      r.error === 'access_denied'
-        ? 'Google didn’t get permission, so nothing was connected.'
-        : `Google said no (${r.error ?? 'no reason given'}).`,
-    )
   await setMeta(LINK, {
-    token: r.access_token,
-    until: Date.now() + Number(r.expires_in ?? 3600) * 1000,
-    scope: r.scope ?? '',
+    token: r.token,
+    until: Date.now() + r.seconds * 1000,
+    scope: r.scope,
+    account: before?.account,
     fetchedAt: before?.fetchedAt,
   } satisfies GoogleLink)
+  return { ok: true, message: before ? '' : 'Google connected' }
 }
 
 export async function disconnectGoogle() {
   const l = await getMeta<GoogleLink | null>(LINK)
   await setMeta(LINK, null)
   await setMeta(EVENTS, [])
-  if (l?.token) {
-    await loadGoogle().catch(() => {})
-    gis()?.accounts.oauth2.revoke(l.token)
-  }
+  // Google's answer can't be read from a web page, so just send it.
+  if (l?.token)
+    void fetch('https://oauth2.googleapis.com/revoke', {
+      method: 'POST',
+      mode: 'no-cors',
+      body: new URLSearchParams({ token: l.token }),
+    }).catch(() => {})
 }
 
 class Expired extends Error {}
@@ -164,7 +128,7 @@ async function run(): Promise<RawTask[]> {
     const { dayStartHour } = await getSettings()
     const today = dayKey(Date.now(), dayStartHour)
     const [events, tasks] = await Promise.all([
-      has(SCOPE.events) ? fetchEvents(token, today, has(SCOPE.calendars)) : null,
+      has(SCOPE.events) ? fetchEvents(token, today, has(SCOPE.calendars), (account) => void patch({ account })) : null,
       has(SCOPE.tasks) ? fetchTasks(token) : [],
     ])
     const missing = [!events && 'your calendar', !has(SCOPE.tasks) && 'your tasks'].filter(Boolean).join(' or ')
@@ -185,7 +149,7 @@ async function run(): Promise<RawTask[]> {
   }
 }
 
-async function fetchEvents(token: string, today: string, lists: boolean): Promise<GoogleEvent[]> {
+async function fetchEvents(token: string, today: string, lists: boolean, onAccount: (id: string) => void): Promise<GoogleEvent[]> {
   const base = 'https://www.googleapis.com/calendar/v3'
   const cals = lists
     ? (
@@ -196,6 +160,8 @@ async function fetchEvents(token: string, today: string, lists: boolean): Promis
         )
       ).filter((c) => c.selected || c.primary)
     : [{ id: 'primary', summary: undefined, summaryOverride: undefined }]
+  const main = cals.find((c) => 'primary' in c && c.primary)
+  if (main) onAccount(main.id)
   const from = new Date(`${addDays(today, -40)}T00:00:00`).toISOString()
   const to = new Date(`${addDays(today, 370)}T00:00:00`).toISOString()
   const all = await Promise.all(
