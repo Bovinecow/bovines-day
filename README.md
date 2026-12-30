@@ -95,6 +95,10 @@ suggestions kept in code (`src/lib/why.ts`) until you write your own.
 
 ## Ideas parked (design later)
 
+- **PACE plans** (the military acronym: Primary, Alternate, Contingency, Emergency): fallback versions of a bigger
+  task, so there's always a way to get a little of it done. E.g. Gym: P full workout, A 20 minutes at home,
+  C a walk, E five squats. Open questions: who writes the four levels, how a fallback counts (streak, jars,
+  schedule), and when the app offers the next one down. This is not about energy tiers.
 - **Events**, e.g. *Apartment Refresh*: a session where you go around tidying and doing the things
   that have become invisible. Open questions: triggered by a schedule, by you, or by the app
   noticing neglect? A fixed checklist, an open "sweep" by room, or a mix? Time-boxed? How it
@@ -169,9 +173,8 @@ If it isn't sure which task you meant, it shows the closest matches to tap. In t
 
 The main look is **Slate** (cool grey-blue with indigo). The original warm **Sunrise** look is a starter theme in Rewards → Unlocks; tap it to switch back. Earned themes (Forest, Ocean, …) change the accent on top of either.
 
-## Parts, pace, and the calendar
+## Parts and the calendar
 
 - **Parts take turns.** A repeating task with parts (Vacuum, Clean bathroom) can count one part as enough for the day. The most neglected part comes first, with how long ago it was done. Tap a task → Split into parts to pick from ready-made parts or add your own.
 - **How?** Short built-in cleaning guides (`src/lib/howto.ts`), offline, matched by the part's name.
-- **Today's pace.** Pick Low, Okay or Good on Today. The list shrinks to fit (15 / 60 / 120 minutes, changeable in Settings), with breathers; the rest folds away. Finishing things doesn't refill it, and nothing is pushed.
 - **Plan tab.** Week, Month and Look back. Month shows events and how many to-dos land each day. Events can have prep to-dos ("3 days before") that move when the event moves. Today shows events in the next week.

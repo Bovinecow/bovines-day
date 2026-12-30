@@ -3715,7 +3715,7 @@ textarea.input {
   color: var(--text);
 }
 
-/* ================= Parts, how-to, pace, calendar ================= */
+/* ================= Parts, how-to, calendar ================= */
 .turn-hint {
   display: block;
   margin-top: 4px;
@@ -3798,64 +3798,6 @@ textarea.input {
 .part-pick .chips {
   justify-content: center;
   margin-top: 6px;
-}
-
-.pace {
-  margin-top: 12px;
-  padding: 12px 14px;
-  border-radius: var(--radius);
-  background: var(--surface);
-  box-shadow: var(--shadow);
-}
-.pace p {
-  margin: 0;
-}
-.pace-q {
-  font-weight: 750;
-}
-.pace-btns {
-  display: flex;
-  gap: 8px;
-  margin: 8px 0;
-}
-.pace-btn {
-  flex: 1;
-  min-height: 44px;
-  border-radius: var(--radius-sm);
-  font-weight: 700;
-  font-size: 14px;
-  background: var(--surface-2);
-}
-.pace-btn[aria-pressed='true'] {
-  background: var(--accent);
-  color: var(--accent-ink);
-}
-.breather {
-  list-style: none;
-  text-align: center;
-  font-size: 13px;
-  font-weight: 650;
-  color: var(--text-2);
-}
-.over-pace {
-  margin-top: 12px;
-}
-.over-pace-btn {
-  width: 100%;
-  min-height: 44px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 14px;
-  border-radius: var(--radius-sm);
-  border: 1px dashed color-mix(in srgb, var(--text-2) 40%, transparent);
-  text-align: left;
-  font-size: 14px;
-  color: var(--text-2);
-}
-.over-pace .task-list {
-  margin-top: 10px;
 }
 
 .month-head {

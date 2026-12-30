@@ -243,29 +243,6 @@ export function Settings() {
       </section>
 
       <section className="card">
-        <h2 className="card-title">Today’s pace</h2>
-        <label className="toggle-row first">
-          <span>
-            Fit my list to my energy
-            <span className="field-hint">pick Low, Okay or Good on Today; the rest folds away</span>
-          </span>
-          <input type="checkbox" className="switch" checked={s.paceOn} onChange={(e) => saveSettings({ paceOn: e.target.checked })} />
-        </label>
-        {s.paceOn &&
-          (['low', 'okay', 'good'] as const).map((e) => (
-            <NumberRow
-              key={e}
-              label={`${{ low: '🪫 Low', okay: '🙂 Okay', good: '⚡ Good' }[e]} day`}
-              unit="min"
-              value={s.paceMinutes[e]}
-              min={5}
-              max={480}
-              onChange={(v) => saveSettings({ paceMinutes: { ...s.paceMinutes, [e]: v } })}
-            />
-          ))}
-      </section>
-
-      <section className="card">
         <h2 className="card-title">Auto chains</h2>
         <label className="toggle-row first">
           <span>

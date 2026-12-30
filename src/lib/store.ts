@@ -3,7 +3,7 @@ import { db, newId } from './db'
 import { addDays, dayKey, isWorkDay } from './schedule'
 import { requestSync } from './sync'
 import { chainOn, chainStatus, litSet, nextAfterNode, nodeKey, type ChainCtx } from './chains'
-import { minutesOf, rotates, subtasksOf } from './subtasks'
+import { rotates, subtasksOf } from './subtasks'
 import { autoChainId, chainHasSequence, findRoutines, grewFrom, inOrder } from './autochain'
 import { creditFor, dayRecipe, emptyCounts, pushCost, streaks, type DayCounts, type StreakInfo } from './motivation'
 import {
@@ -524,19 +524,6 @@ export async function finishParts(task: Task, subIds: string[], opts: { oneMoreR
 }
 export async function undoParts(ids: string[]) {
   for (const id of [...ids].reverse()) await undoCompletion(id)
-}
-
-/** Minutes of things finished today, for the day's pace. */
-export function useDoneMinutes(today: string): number {
-  return useLiveQuery(
-    async () => {
-      const cs = (await db.completions.where('day').equals(today).toArray()).filter((c) => !c.deleted && !c.partial && !c.skipped)
-      const ts = await db.tasks.bulkGet(cs.map((c) => c.taskId))
-      return ts.reduce((n, t) => n + (t && t.type !== 'someday' ? minutesOf(t) : 0), 0)
-    },
-    [today],
-    0,
-  )
 }
 
 // ---------- Calendar events ----------

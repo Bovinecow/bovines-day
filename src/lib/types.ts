@@ -209,10 +209,6 @@ export interface Settings extends SyncMeta {
   autoChainOn: boolean // turn things I do back to back into chains
   autoChainSameDay: boolean // same day, same order is enough; off = back to back within autoChainGap
   autoChainGap: number // minutes between one thing and the next
-  // Today's pace
-  paceOn: boolean
-  paceMinutes: Record<Feeling, number> // how much fits a low / okay / good day
-  dayEnergy?: { day: string; energy: Feeling } // what you said today
   autoChainDays: number // on this many different days (within two weeks)
 }
 
@@ -244,8 +240,6 @@ export const DEFAULT_SETTINGS: Settings = {
   autoChainSameDay: true,
   autoChainGap: 30,
   autoChainDays: 3,
-  paceOn: true,
-  paceMinutes: { low: 15, okay: 60, good: 120 },
   barriers: [
     { id: 'exhausted', label: 'Exhausted', fix: 'Take a nap. Pick a length, lie down, and the timer will wake you.', timers: [20, 90] },
     { id: 'energy', label: 'Pent-up emotion or energy', fix: 'Take your pre-workout, then head to the gym.', timers: [], action: 'task', taskId: 'seed-gym' },
