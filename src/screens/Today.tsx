@@ -5,6 +5,7 @@ import { FacePicker } from '../components/RateDay'
 import { QuickAdd } from '../components/QuickAdd'
 import { IDid } from '../components/IDid'
 import { ComingUp } from '../components/ComingUp'
+import { GoogleBar } from '../components/Google'
 import { minutesOf } from '../lib/subtasks'
 import { NudgeCard } from '../components/NudgeCard'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -165,6 +166,7 @@ export function Today(props: { now: number; syncBadge: ReactNode }) {
       <IDid today={today} />
 
       <ComingUp today={today} tasks={tasks} />
+      <GoogleBar now={props.now} />
 
       <section className="summary">
         <div className="summary-stat">

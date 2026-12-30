@@ -173,6 +173,15 @@ If it isn't sure which task you meant, it shows the closest matches to tap. In t
 
 The main look is **Slate** (cool grey-blue with indigo). The original warm **Sunrise** look is a starter theme in Rewards → Unlocks; tap it to switch back. Earned themes (Forest, Ocean, …) change the accent on top of either.
 
+## Google Calendar and Google Tasks
+
+Settings → Google → Connect. Read only, straight from the browser (no server, no secret; the client ID in `src/lib/google.ts` is public).
+
+- Calendar events show in Plan and under Coming up. They're cached on this device only and never synced to Supabase.
+- New Google Tasks (e.g. "Hey Google, add milk to my tasks" through Gemini) become one-time to-dos. The first time you choose which old ones to bring over. Finishing one here doesn't tick it in Google.
+- Google's permission lasts an hour. After that, tap **Update** on Today or Plan to renew it.
+- Google Cloud project "Bovines Day": Calendar and Tasks APIs on, testing mode with a test user, web client with origin `https://bovinecow.github.io`.
+
 ## Parts and the calendar
 
 - **Parts take turns.** A repeating task with parts (Vacuum, Clean bathroom) can count one part as enough for the day. The most neglected part comes first, with how long ago it was done. Tap a task → Split into parts to pick from ready-made parts or add your own.

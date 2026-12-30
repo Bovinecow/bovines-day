@@ -35,6 +35,7 @@ export interface Task extends SyncMeta {
   parentId?: string // pieces from "shrink it" (one-time tasks under a parent)
   subtasks?: Subtask[] // checklist; resets each occurrence. undefined = starter suggestions
   rotate?: boolean // parts take turns: one is enough for the day (undefined = the starter choice)
+  note?: string // extra details, e.g. from Google Tasks
   eventId?: string // a prep task for a calendar event
   projectDone?: number // big-project progress (Phase 3)
   projectTarget?: number
@@ -209,6 +210,7 @@ export interface Settings extends SyncMeta {
   autoChainOn: boolean // turn things I do back to back into chains
   autoChainSameDay: boolean // same day, same order is enough; off = back to back within autoChainGap
   autoChainGap: number // minutes between one thing and the next
+  googleReviewed?: boolean // picked which old Google tasks to bring over; new ones now come in by themselves
   autoChainDays: number // on this many different days (within two weeks)
 }
 

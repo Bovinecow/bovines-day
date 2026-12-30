@@ -1,5 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db, newId } from './db'
+import { useMemo } from 'react'
+import { db, getMeta, newId } from './db'
+import { taskIdFor, toTask, type RawTask } from './googlemap'
 import { addDays, dayKey, isWorkDay } from './schedule'
 import { requestSync } from './sync'
 import { chainOn, chainStatus, litSet, nextAfterNode, nodeKey, type ChainCtx } from './chains'
@@ -537,6 +539,37 @@ export function useEvents(): CalEvent[] | undefined {
     [],
   )
 }
+/** Your events plus the cached Google ones, in order. */
+export function useAllEvents(): CalEvent[] | undefined {
+  const own = useEvents()
+  const google = useLiveQuery(async () => (await getMeta<CalEvent[]>('googleEvents')) ?? [], [], [] as CalEvent[])
+  return useMemo(
+    () => own && [...own, ...google].sort((a, b) => a.day.localeCompare(b.day) || (a.time ?? '').localeCompare(b.time ?? '')),
+    [own, google],
+  )
+}
+
+/** Adds Google tasks as to-dos. Skipped ones leave a deleted record behind, so no device offers them again. */
+export async function importGoogleTasks(add: RawTask[], skip: RawTask[]): Promise<string[]> {
+  const today = await todayKey()
+  const added: string[] = []
+  await db.transaction('rw', db.tasks, async () => {
+    for (const [list, deleted] of [
+      [add, false],
+      [skip, true],
+    ] as const)
+      for (const raw of list) {
+        if (await db.tasks.get(taskIdFor(raw.id))) continue
+        const t = toTask(raw, blankTask(), today)
+        await db.tasks.put(stamp(deleted ? { ...t, deleted } : t))
+        if (!deleted) added.push(t.id)
+      }
+  })
+  if (!(await getSettings()).googleReviewed) await saveSettings({ googleReviewed: true })
+  requestSync()
+  return added
+}
+
 /** Saves an event with its prep to-dos. When the event moves, unfinished prep moves with it. */
 export async function saveEvent(e: CalEvent, prep: { id?: string; title: string; before: number }[], today: string) {
   await db.transaction('rw', db.events, db.tasks, async () => {

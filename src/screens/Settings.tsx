@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { GoogleCard } from '../components/Google'
 import { Field, Segmented, Sheet } from '../components/ui'
 import { newId } from '../lib/db'
 import { saveSettings, useSettings, useTasks } from '../lib/store'
@@ -63,6 +64,8 @@ export function Settings() {
           )}
         </section>
       )}
+
+      <GoogleCard />
 
       <section className="card">
         <h2 className="card-title">Appearance</h2>

@@ -181,6 +181,7 @@ export function TaskRow(props: {
               <IconFoot /> <span>First step: {t.firstStep}</span>
             </p>
           )}
+          {t.note && <p className="task-note">{t.note}</p>}
           <WhyLine task={t} />
           {subs.length > 0 && !done && !skipped && (
             <Checklist

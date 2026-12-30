@@ -1,13 +1,15 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState } from 'react'
 import { blankEvent, EventEditor } from '../components/EventEditor'
-import { addMonths, monthGrid, onDay, timeLabel } from '../lib/calendar'
+import { EventRow } from '../components/EventRow'
+import { isGoogle } from '../lib/googlemap'
+import { addMonths, monthGrid, onDay } from '../lib/calendar'
 import { db } from '../lib/db'
 import { quickTask } from '../components/QuickAdd'
 import { useUI } from '../components/ui'
 import { parseQuick } from '../lib/quickadd'
 import { diffDays, isWorkDay, occurrences, relativeDay } from '../lib/schedule'
-import { deleteTask, saveTask, useEvents, useSettings, useTasks } from '../lib/store'
+import { deleteTask, saveTask, useAllEvents, useSettings, useTasks } from '../lib/store'
 import { minutesOf } from '../lib/subtasks'
 import type { CalEvent, Task } from '../lib/types'
 
@@ -17,10 +19,10 @@ export function Month(props: { today: string; onMove: (task: Task, from: string)
   const ui = useUI()
   const settings = useSettings()
   const tasks = useTasks()
-  const events = useEvents()
+  const events = useAllEvents()
   const [month, setMonth] = useState(today.slice(0, 7))
   const [picked, setPicked] = useState(today)
-  const [editing, setEditing] = useState<{ event: CalEvent; isNew: boolean } | null>(null)
+  const [editing, setEditing] = useState<CalEvent | null>(null)
   const [text, setText] = useState('')
   const grid = useMemo(() => monthGrid(month), [month])
   const end = grid[grid.length - 1]
@@ -112,7 +114,7 @@ export function Month(props: { today: string; onMove: (task: Task, from: string)
             >
               <span className="month-n">{Number(d.slice(8))}</span>
               {evs.slice(0, 2).map((e) => (
-                <span key={e.id} className="month-ev">
+                <span key={e.id} className={`month-ev ${isGoogle(e) ? 'is-google' : ''}`}>
                   {e.title}
                 </span>
               ))}
@@ -130,14 +132,7 @@ export function Month(props: { today: string; onMove: (task: Task, from: string)
           {mins > 0 && !past && <span className="week-mins">{mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`}</span>}
         </div>
         {dayEvents.map((e) => (
-          <button key={e.id} className="event-row" onClick={() => setEditing({ event: e, isNew: false })}>
-            <span className="event-time">{e.time ? timeLabel(e.time) : e.endDay ? 'All days' : 'All day'}</span>
-            <span className="event-main">
-              <b>{e.title}</b>
-              {e.note && <span className="muted small">{e.note}</span>}
-              <PrepLine event={e} tasks={tasks} />
-            </span>
-          </button>
+          <EventRow key={e.id} event={e} tasks={tasks} today={today} day={picked} />
         ))}
         {past ? (
           done.length ? (
@@ -193,23 +188,13 @@ export function Month(props: { today: string; onMove: (task: Task, from: string)
             </form>
           </>
         )}
-        <button className="btn btn-primary btn-sm month-add" onClick={() => setEditing({ event: blankEvent(picked), isNew: true })}>
+        <button className="btn btn-primary btn-sm month-add" onClick={() => setEditing(blankEvent(picked))}>
           + Event
         </button>
       </section>
-      {editing && <EventEditor key={editing.event.id} {...editing} today={today} onClose={() => setEditing(null)} />}
+      {editing && <EventEditor key={editing.id} event={editing} isNew today={today} onClose={() => setEditing(null)} />}
     </>
   )
 }
 
 const diffMonths = (a: string, b: string) => (Number(b.slice(0, 4)) - Number(a.slice(0, 4))) * 12 + Number(b.slice(5)) - Number(a.slice(5))
-
-export function PrepLine({ event, tasks }: { event: CalEvent; tasks: Task[] }) {
-  const prep = tasks.filter((t) => t.eventId === event.id)
-  if (!prep.length) return null
-  return (
-    <span className="muted small">
-      Get ready: {prep.filter((t) => t.completedAt).length} of {prep.length} done
-    </span>
-  )
-}

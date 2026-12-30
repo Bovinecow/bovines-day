@@ -2,9 +2,12 @@ import { useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'r
 import { Segmented, Sheet, useUI } from '../components/ui'
 import { Lookback } from './Lookback'
 import { Month } from './Month'
+import { EventRow } from '../components/EventRow'
+import { GoogleBar } from '../components/Google'
+import { onDay } from '../lib/calendar'
 import { minutesOf } from '../lib/subtasks'
 import { addDays, dayKey, isWorkDay, occurrences, weekday } from '../lib/schedule'
-import { moveTask, restoreTask, toggleNoWork, useSettings, useTasks, lastPushCost } from '../lib/store'
+import { moveTask, restoreTask, toggleNoWork, useAllEvents, useSettings, useTasks, lastPushCost } from '../lib/store'
 import type { Task } from '../lib/types'
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -30,6 +33,7 @@ export type PlanMode = 'ahead' | 'month' | 'back'
 export function Week(props: { now: number; mode: PlanMode; onMode: (m: PlanMode) => void }) {
   const settings = useSettings()
   const tasks = useTasks()
+  const events = useAllEvents() ?? []
   const ui = useUI()
   const today = dayKey(props.now, settings.dayStartHour)
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(today, i)), [today])
@@ -119,6 +123,7 @@ export function Week(props: { now: number; mode: PlanMode; onMode: (m: PlanMode)
           ]}
         />
       </div>
+      {props.mode !== 'back' && <GoogleBar now={props.now} />}
       {props.mode === 'back' ? (
         <Lookback today={today} />
       ) : props.mode === 'month' ? (
@@ -158,8 +163,15 @@ export function Week(props: { now: number; mode: PlanMode; onMode: (m: PlanMode)
                     )}
                   </span>
                 </div>
+                {events
+                  .filter((e) => onDay(e, d))
+                  .map((e) => (
+                    <EventRow key={e.id} event={e} tasks={tasks} today={today} day={d} />
+                  ))}
                 {items.length === 0 ? (
-                  <p className="week-empty">Free</p>
+                  events.some((e) => onDay(e, d)) ? null : (
+                    <p className="week-empty">Free</p>
+                  )
                 ) : (
                   <ul className="week-list">
                     {items.map((it) => (

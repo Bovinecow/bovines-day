@@ -7,6 +7,7 @@ import { db } from './lib/db'
 import { PALETTES, UNLOCKS, unlockedIds } from './lib/motivation'
 import { dayKey, setWorkCalendar } from './lib/schedule'
 import { Rewards } from './screens/Rewards'
+import { GoogleAuto } from './components/Google'
 import { NextLinks } from './components/NextLinkCard'
 import { UIContext, type StartTarget, type UI } from './components/ui'
 import { setBurstStyle, setSoundEnabled } from './lib/celebrate'
@@ -156,6 +157,8 @@ export default function App() {
         {tab === 'tasks' && <Tasks now={now} />}
         {tab === 'settings' && <Settings />}
       </main>
+
+      <GoogleAuto />
 
       <nav className="tabbar" aria-label="Main">
         <TabButton active={tab === 'today'} onClick={() => setTab('today')} icon={<IconSun />} label="Today" />
