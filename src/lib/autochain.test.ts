@@ -44,6 +44,32 @@ describe('findRoutines', () => {
   })
 })
 
+describe('same-day rule', () => {
+  const days = ['2026-12-01', '2026-12-02', '2026-12-03']
+  const same = { ...opts, sameDay: true }
+  it('ignores the time and other things in between', () => {
+    const done = days.flatMap((day, i) => [d('a', day, '08:00'), d(`other${i}`, day, '12:00'), d('b', day, '20:00')])
+    expect(findRoutines(done, same).map((r) => r.key)).toEqual(['a>b'])
+    expect(findRoutines(done, opts)).toEqual([])
+  })
+  it('needs the same order on enough days', () => {
+    const done = days.flatMap((day, i) => [d('a', day, i ? '08:00' : '21:00'), d('b', day, '20:00')])
+    expect(findRoutines(done, same)).toEqual([])
+  })
+  it('skips what you turned down but still finds the rest', () => {
+    const done = days.flatMap((day) => [d('a', day, '08:00'), d('b', day, '12:00'), d('c', day, '20:00')])
+    expect(findRoutines(done, { ...same, skip: (ids) => ids.includes('a') }).map((r) => r.key)).toEqual(['b>c'])
+  })
+  it('stays quick with a lot done every day', () => {
+    const many = Array.from({ length: 14 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`).flatMap((day) =>
+      Array.from({ length: 15 }, (_, i) => d(`t${i}`, day, `${String(i + 6).padStart(2, '0')}:00`)),
+    )
+    const t0 = Date.now()
+    expect(findRoutines(many, same)[0].taskIds).toHaveLength(6)
+    expect(Date.now() - t0).toBeLessThan(1500)
+  })
+})
+
 describe('helpers', () => {
   it('knows when a chain already has the sequence', () => {
     const nodes = [

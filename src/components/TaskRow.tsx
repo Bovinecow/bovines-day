@@ -11,15 +11,16 @@ import {
   saveTask,
   setLater,
   skipTask,
-  toggleSub,
   uncompleteTask,
   undoCompletion,
   useSettings,
   useSubDone,
 } from '../lib/store'
-import { subtasksOf } from '../lib/subtasks'
+import { howTo } from '../lib/howto'
+import { minutesOf, rotates, subtasksOf } from '../lib/subtasks'
 import type { Task } from '../lib/types'
 import { IconCheck, IconClock, IconFoot } from './Icons'
+import { Checklist, HowToSheet, SplitSheet, TurnHint } from './Parts'
 import { ProgressBar, useUI } from './ui'
 import { WhyLine } from './WhyLine'
 
@@ -42,6 +43,12 @@ export function TaskRow(props: {
   const { pushLimit } = useSettings()
   const [open, setOpen] = useState(false)
   const [finishing, setFinishing] = useState(false)
+  const [asking, setAsking] = useState(false)
+  const [splitting, setSplitting] = useState(false)
+  const [guideOpen, setGuideOpen] = useState(false)
+  const subs = subtasksOf(t)
+  const turns = rotates(t)
+  const doneParts = useSubDone(t)
   const checkRef = useRef<HTMLButtonElement>(null)
   const done = due.state === 'doneToday' || due.state === 'finished'
   const skipped = due.state === 'skippedToday'
@@ -51,6 +58,12 @@ export function TaskRow(props: {
     if (finishing) return
     if (done || skipped) {
       await uncompleteTask(t.id)
+      return
+    }
+    // Parts take turns: remember which one it was, so the others get their turn.
+    if (turns && !doneParts.size) {
+      setOpen(true)
+      setAsking(true)
       return
     }
     // Play the moment first, then let the task move down to "Done".
@@ -113,7 +126,7 @@ export function TaskRow(props: {
   if (skipped) meta.push('not needed today')
 
   const showHint = t.type === 'recurring' && (t.skipStreak ?? 0) >= SKIP_HINT_AFTER
-  const subs = subtasksOf(t)
+  const guide = subs.length ? undefined : howTo(t.title)
 
   return (
     <li
@@ -133,7 +146,7 @@ export function TaskRow(props: {
           <span className="task-title">{t.title}</span>
           <span className="task-meta">
             <span className="pill-min">
-              <IconClock /> {t.minutes} min
+              <IconClock /> {minutesOf(t)} min{turns ? ' a part' : ''}
             </span>
             <span className={`fr fr-${t.friction}`}>{FRICTION_LABEL[t.friction]}</span>
             {meta.map((m) => (
@@ -152,7 +165,8 @@ export function TaskRow(props: {
               </span>
             </span>
           ) : null}
-          {subs.length > 0 && !done && !skipped && <SubProgress task={t} total={subs.length} />}
+          {turns && !done && !skipped && !open && <TurnHint task={t} today={props.today} />}
+          {subs.length > 0 && !turns && !done && !skipped && <SubProgress task={t} total={subs.length} />}
         </button>
       </div>
 
@@ -168,7 +182,17 @@ export function TaskRow(props: {
             </p>
           )}
           <WhyLine task={t} />
-          {subs.length > 0 && !done && !skipped && <Checklist task={t} onAll={() => ui.afterDone({ taskId: t.id })} />}
+          {subs.length > 0 && !done && !skipped && (
+            <Checklist
+              task={t}
+              today={props.today}
+              asking={asking}
+              onDone={() => {
+                setAsking(false)
+                ui.afterDone({ taskId: t.id })
+              }}
+            />
+          )}
           <div className="task-actions">
             {!done && !skipped && (
               <button className="btn btn-primary" onClick={() => ui.start(t)}>
@@ -200,12 +224,24 @@ export function TaskRow(props: {
                 Not needed
               </button>
             )}
+            {guide && (
+              <button className="btn btn-soft" onClick={() => setGuideOpen(true)}>
+                How?
+              </button>
+            )}
+            {!done && !skipped && t.type !== 'someday' && !t.parentId && (
+              <button className="btn btn-ghost" onClick={() => setSplitting(true)}>
+                {subs.length ? 'Change parts' : 'Split into parts'}
+              </button>
+            )}
             <button className="btn btn-ghost" onClick={() => ui.editTask(t)}>
               Edit
             </button>
           </div>
         </div>
       )}
+      {splitting && <SplitSheet task={t} onClose={() => setSplitting(false)} />}
+      {guideOpen && guide && <HowToSheet guide={guide} onClose={() => setGuideOpen(false)} />}
     </li>
   )
 }
@@ -294,43 +330,5 @@ function SubProgress({ task: t, total }: { task: Task; total: number }) {
         {n} of {total}
       </span>
     </span>
-  )
-}
-
-/** Tick parts off as you go ("Kitchen", "Sink"); the last tick completes the task. */
-function Checklist(props: { task: Task; onAll: () => void }) {
-  const t = props.task
-  const ui = useUI()
-  const subs = subtasksOf(t)
-  const doneIds = useSubDone(t)
-  async function tick(e: MouseEvent<HTMLButtonElement>, id: string, title: string) {
-    const was = doneIds.has(id)
-    const btn = e.currentTarget
-    if (!was) {
-      if (subs.filter((s) => !doneIds.has(s.id)).length === 1) celebrateDone(btn, t.category)
-      else celebrateSome(btn, t.category)
-    }
-    const r = await toggleSub(t, id)
-    if (r === 'all') {
-      ui.toast(`All done: ${t.title}`)
-      props.onAll()
-    } else if (r === 'on') ui.toast(`${title} ✓ (${doneIds.size + 1} of ${subs.length})`)
-  }
-  return (
-    <ul className="checklist" aria-label={`${t.title} checklist`}>
-      {subs.map((s) => {
-        const on = doneIds.has(s.id)
-        return (
-          <li key={s.id}>
-            <button className={`check-item ${on ? 'is-on' : ''}`} aria-pressed={on} onClick={(e) => tick(e, s.id, s.title)}>
-              <span className="check-box">
-                <IconCheck />
-              </span>
-              <span className="check-label">{s.title}</span>
-            </button>
-          </li>
-        )
-      })}
-    </ul>
   )
 }

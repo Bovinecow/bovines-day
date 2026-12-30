@@ -4,6 +4,9 @@ import { recipeText } from '../lib/motivation'
 import { FacePicker } from '../components/RateDay'
 import { QuickAdd } from '../components/QuickAdd'
 import { IDid } from '../components/IDid'
+import { ComingUp } from '../components/ComingUp'
+import { BREATHER, pace } from '../lib/pace'
+import { minutesOf } from '../lib/subtasks'
 import { NudgeCard } from '../components/NudgeCard'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { getMeta, setMeta } from '../lib/db'
@@ -21,6 +24,8 @@ import {
   useAllTasksById,
   useChainCtx,
   useChains,
+  saveSettings,
+  useDoneMinutes,
   useMotivation,
   useRatings,
   toggleNoWork,
@@ -28,8 +33,13 @@ import {
   useSettings,
   useTasks,
 } from '../lib/store'
-import type { Task } from '../lib/types'
+import type { Feeling, Task } from '../lib/types'
 
+const ENERGIES: [Feeling, string, string][] = [
+  ['low', '🪫', 'Low'],
+  ['okay', '🙂', 'Okay'],
+  ['good', '⚡', 'Good'],
+]
 const FRICTION_ORDER = { easy: 0, meh: 1, dread: 2 }
 
 export function Today(props: { now: number; syncBadge: ReactNode }) {
@@ -92,7 +102,7 @@ export function Today(props: { now: number; syncBadge: ReactNode }) {
     due.sort((a, b) => {
       const oa = a.d.state === 'due' ? a.d.overdueDays : 0
       const ob = b.d.state === 'due' ? b.d.overdueDays : 0
-      return ob - oa || FRICTION_ORDER[a.t.friction] - FRICTION_ORDER[b.t.friction] || a.t.minutes - b.t.minutes
+      return ob - oa || FRICTION_ORDER[a.t.friction] - FRICTION_ORDER[b.t.friction] || minutesOf(a.t) - minutesOf(b.t)
     })
     // least recently done first
     ideas.sort((a, b) => (a.lastDone ?? 0) - (b.lastDone ?? 0))
@@ -104,7 +114,15 @@ export function Today(props: { now: number; syncBadge: ReactNode }) {
   const monthDay = date.toLocaleDateString(undefined, { month: 'long', day: 'numeric' })
   const now = due.filter((x) => x.t.laterOn !== today)
   const later = due.filter((x) => x.t.laterOn === today)
-  const totalMin = due.reduce((s, x) => s + x.t.minutes, 0)
+  const fullMin = due.reduce((s, x) => s + minutesOf(x.t), 0)
+  // Today's pace: only what fits the energy you have. Finishing things doesn't refill the list.
+  const energy = settings.paceOn && settings.dayEnergy?.day === today ? settings.dayEnergy.energy : null
+  const doneMinutes = useDoneMinutes(today)
+  const paced = energy ? pace(now, energy, settings.paceMinutes[energy], doneMinutes, today) : null
+  const listed = paced ? paced.plan : now
+  const totalMin = paced ? paced.minutes + later.reduce((s, x) => s + minutesOf(x.t), 0) : fullMin
+  const [showRest, setShowRest] = useState(false)
+  const setEnergy = (e: Feeling | null) => void saveSettings({ dayEnergy: e ? { day: today, energy: e } : undefined })
   const doneCount = done.filter((x) => x.d.state === 'doneToday').length
 
   // Cleared the whole list just now (not on app open)? Big moment.
@@ -162,9 +180,32 @@ export function Today(props: { now: number; syncBadge: ReactNode }) {
       <QuickAdd today={today} />
       <IDid today={today} />
 
+      <ComingUp today={today} tasks={tasks} />
+
+      {settings.paceOn && due.length > 0 && (
+        <section className={`pace ${energy ? 'is-set' : ''}`} aria-label="Today's pace">
+          <p className="pace-q">{energy ? 'Today’s pace' : 'How much is in the tank today?'}</p>
+          <div className="pace-btns">
+            {ENERGIES.map(([e, icon, label]) => (
+              <button key={e} className="pace-btn" aria-pressed={energy === e} onClick={() => setEnergy(energy === e ? null : e)}>
+                <span aria-hidden="true">{icon}</span> {label}
+              </button>
+            ))}
+          </div>
+          {paced && energy && (
+            <p className="muted small">
+              {paced.plan.length
+                ? `${paced.plan.length} ${paced.plan.length === 1 ? 'thing' : 'things'}, about ${paced.minutes} min. ${energy === 'low' ? 'Rest is part of the plan.' : 'Breathers included.'}`
+                : 'You’ve done today’s share. Resting now is right on pace.'}{' '}
+              Change it any time.
+            </p>
+          )}
+        </section>
+      )}
+
       <section className="summary">
         <div className="summary-stat">
-          <span className="summary-n">{due.length}</span>
+          <span className="summary-n">{paced ? listed.length + later.length : due.length}</span>
           <span className="summary-l">to do</span>
         </div>
         <div className="summary-stat">
@@ -253,14 +294,38 @@ export function Today(props: { now: number; syncBadge: ReactNode }) {
         </section>
       )}
 
-      {now.length > 0 && (
+      {listed.length > 0 && (
         <section>
           <h2 className="section-title">Today</h2>
           <ul className="task-list">
-            {now.map(({ t, d }) => (
-              <TaskRow key={t.id} task={t} due={d} today={today} pieces={pieces.get(t.id)} partialToday={partials.get(t.id)} />
-            ))}
+            {listed.flatMap(({ t, d }) => [
+              <TaskRow key={t.id} task={t} due={d} today={today} pieces={pieces.get(t.id)} partialToday={partials.get(t.id)} />,
+              ...(paced?.breakAfter.has(t.id) && energy
+                ? [
+                    <li key={`${t.id}-break`} className="breather">
+                      ☕ Breather, {BREATHER[energy]} min
+                    </li>,
+                  ]
+                : []),
+            ])}
           </ul>
+        </section>
+      )}
+      {paced && paced.rest.length > 0 && (
+        <section className="over-pace">
+          <button className="over-pace-btn" aria-expanded={showRest} onClick={() => setShowRest((v) => !v)}>
+            <span>
+              {paced.rest.length} more {paced.rest.length === 1 ? 'thing is' : 'things are'} beyond today’s pace. Fine to leave.
+            </span>
+            <span aria-hidden="true">{showRest ? '▴' : '▾'}</span>
+          </button>
+          {showRest && (
+            <ul className="task-list">
+              {paced.rest.map(({ t, d }) => (
+                <TaskRow key={t.id} task={t} due={d} today={today} pieces={pieces.get(t.id)} partialToday={partials.get(t.id)} />
+              ))}
+            </ul>
+          )}
         </section>
       )}
       {now.length === 0 && later.length > 0 && (

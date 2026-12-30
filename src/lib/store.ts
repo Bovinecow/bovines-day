@@ -3,14 +3,15 @@ import { db, newId } from './db'
 import { addDays, dayKey, isWorkDay } from './schedule'
 import { requestSync } from './sync'
 import { chainOn, chainStatus, litSet, nextAfterNode, nodeKey, type ChainCtx } from './chains'
-import { subtasksOf } from './subtasks'
-import { autoChainId, chainHasSequence, findRoutines, grewFrom } from './autochain'
+import { minutesOf, rotates, subtasksOf } from './subtasks'
+import { autoChainId, chainHasSequence, findRoutines, grewFrom, inOrder } from './autochain'
 import { creditFor, dayRecipe, emptyCounts, pushCost, streaks, type DayCounts, type StreakInfo } from './motivation'
 import {
   DEFAULT_SETTINGS,
   type Chain,
   type ChainLog,
   type ChainNode,
+  type CalEvent,
   type Checkin,
   type Completion,
   type Feeling,
@@ -469,22 +470,25 @@ export function piecesByParent(tasks: Task[]): Map<string, Task[]> {
 // ---------- Subtasks (checklist, resets each occurrence) ----------
 
 /** Checklist items done for the current occurrence (since last done / not needed). */
+/** Parts ticked this round: since the task was last done, or just today when parts take turns. */
+async function partsDone(task: Task): Promise<Completion[]> {
+  const since = Math.max(task.lastDone ?? 0, task.lastSkipped ?? 0)
+  const today = rotates(task) ? await todayKey() : null
+  const cs = await db.completions.where('taskId').equals(task.id).toArray()
+  return cs.filter((c) => !c.deleted && c.subId && c.at > since && (!today || c.day === today))
+}
+
 export function useSubDone(task: Task): Set<string> {
   return useLiveQuery(
-    async () => {
-      const since = Math.max(task.lastDone ?? 0, task.lastSkipped ?? 0)
-      const cs = await db.completions.where('taskId').equals(task.id).toArray()
-      return new Set(cs.filter((c) => !c.deleted && c.subId && c.at > since).map((c) => c.subId!))
-    },
-    [task.id, task.lastDone, task.lastSkipped],
+    async () => new Set((await partsDone(task)).map((c) => c.subId!)),
+    [task.id, task.lastDone, task.lastSkipped, rotates(task)],
     new Set<string>(),
   )
 }
 
 /** Tick or untick a checklist item. Returns 'all' when that finished the whole task. */
 export async function toggleSub(task: Task, subId: string): Promise<'on' | 'off' | 'all'> {
-  const since = Math.max(task.lastDone ?? 0, task.lastSkipped ?? 0)
-  const cs = (await db.completions.where('taskId').equals(task.id).toArray()).filter((c) => !c.deleted && c.subId && c.at > since)
+  const cs = await partsDone(task)
   const existing = cs.find((c) => c.subId === subId)
   if (existing) {
     await db.completions.put(stamp({ ...existing, deleted: true }))
@@ -499,6 +503,81 @@ export async function toggleSub(task: Task, subId: string): Promise<'on' | 'off'
     return 'all'
   }
   return 'on'
+}
+
+/** Part id → when that part was last done, over all time. */
+export function usePartTimes(task: Task): Map<string, number> | undefined {
+  return useLiveQuery(async () => {
+    const last = new Map<string, number>()
+    for (const c of await db.completions.where('taskId').equals(task.id).toArray())
+      if (!c.deleted && c.subId) last.set(c.subId, Math.max(last.get(c.subId) ?? 0, c.at))
+    return last
+  }, [task.id])
+}
+
+/** Marks these parts done, then the task: for tasks where parts take turns. Undo with `undoParts`. */
+export async function finishParts(task: Task, subIds: string[], opts: { oneMoreRound?: boolean } = {}): Promise<string[]> {
+  const ids: (string | undefined)[] = []
+  for (const subId of subIds) ids.push(await completeTask(task.id, { partial: true, subId }))
+  ids.push(await completeTask(task.id, opts))
+  return ids.filter((x) => x !== undefined)
+}
+export async function undoParts(ids: string[]) {
+  for (const id of [...ids].reverse()) await undoCompletion(id)
+}
+
+/** Minutes of things finished today, for the day's pace. */
+export function useDoneMinutes(today: string): number {
+  return useLiveQuery(
+    async () => {
+      const cs = (await db.completions.where('day').equals(today).toArray()).filter((c) => !c.deleted && !c.partial && !c.skipped)
+      const ts = await db.tasks.bulkGet(cs.map((c) => c.taskId))
+      return ts.reduce((n, t) => n + (t && t.type !== 'someday' ? minutesOf(t) : 0), 0)
+    },
+    [today],
+    0,
+  )
+}
+
+// ---------- Calendar events ----------
+
+export function useEvents(): CalEvent[] | undefined {
+  return useLiveQuery(
+    async () =>
+      (await db.events.toArray())
+        .filter((e) => !e.deleted)
+        .sort((a, b) => a.day.localeCompare(b.day) || (a.time ?? '').localeCompare(b.time ?? '')),
+    [],
+  )
+}
+/** Saves an event with its prep to-dos. When the event moves, unfinished prep moves with it. */
+export async function saveEvent(e: CalEvent, prep: { id?: string; title: string; before: number }[], today: string) {
+  await db.transaction('rw', db.events, db.tasks, async () => {
+    await db.events.put(stamp(e))
+    const old = (await db.tasks.toArray()).filter((t) => t.eventId === e.id && !t.deleted)
+    const keep = new Set(prep.map((p) => p.id))
+    for (const t of old) if (!keep.has(t.id) && !t.completedAt) await db.tasks.put(stamp({ ...t, deleted: true }))
+    for (const p of prep) {
+      const was = old.find((t) => t.id === p.id)
+      if (was?.completedAt) continue
+      const day = addDays(e.day, -p.before)
+      const base = was ?? { ...blankTask(), type: 'one_time' as const, schedule: undefined, eventId: e.id }
+      await db.tasks.put(stamp({ ...base, title: p.title, snoozeUntil: day < today ? today : day }))
+    }
+  })
+  requestSync()
+}
+export async function deleteEvent(id: string): Promise<() => Promise<void>> {
+  const e = await db.events.get(id)
+  const prep = (await db.tasks.toArray()).filter((t) => t.eventId === id && !t.deleted && !t.completedAt)
+  if (e) await db.events.put(stamp({ ...e, deleted: true }))
+  for (const t of prep) await db.tasks.put(stamp({ ...t, deleted: true }))
+  requestSync()
+  return async () => {
+    if (e) await db.events.put(stamp(e))
+    for (const t of prep) await db.tasks.put(stamp(t))
+    requestSync()
+  }
 }
 
 // ---------- Chains ----------
@@ -535,14 +614,31 @@ export async function spotRoutines(): Promise<SpottedChain[]> {
     db.chains.toArray(),
   ])
   const live = new Map(tasks.filter((t) => !t.deleted && !t.parentId).map((t) => [t.id, t]))
+  // Notes made afterwards ("I did…") say which day, not how close together: fine for the same-day rule only.
   const done = cs
-    .filter((c) => !c.deleted && !c.partial && !c.skipped && !c.logged && !c.subId && live.has(c.taskId))
+    .filter((c) => !c.deleted && !c.partial && !c.skipped && !c.subId && (s.autoChainSameDay || !c.logged) && live.has(c.taskId))
     .map((c) => ({ taskId: c.taskId, at: c.at, day: c.day }))
+  const current = chains.filter((c) => !c.deleted)
+  // Turned down: an auto chain you deleted, or a longer version you undid. Close variations count too.
+  const refused = chains.filter((c) => c.deleted && c.auto).map((c) => c.auto!.split('>'))
+  const refusedGrowth = new Set(chains.flatMap((c) => c.autoNo ?? []))
+  const untouched = (c: Chain) => {
+    const ids = c.auto?.split('>') ?? []
+    return ids.length > 0 && c.nodes.length === ids.length && chainHasSequence(c.nodes, ids)
+  }
+  const skip = (ids: string[]) => {
+    const key = ids.join('>')
+    if (refusedGrowth.has(key) || refused.some((r) => inOrder(r, ids) || inOrder(ids, r))) return true
+    // Tasks already in a chain stay there, unless an auto chain you haven't edited can grow into this.
+    const holders = current.filter(
+      (c) =>
+        ids.filter((id) => c.nodes.some((n) => n.taskId === id)).length >= 2 ||
+        (c.auto && c.nodes.some((n) => n.taskId && ids.includes(n.taskId))),
+    )
+    return holders.some((c) => !(c.auto && untouched(c) && grewFrom(c.auto, { key, taskIds: ids, days: [] }))) || holders.length > 1
+  }
   const out: SpottedChain[] = []
-  for (const r of findRoutines(done, { gapMin: s.autoChainGap, minDays: s.autoChainDays })) {
-    if (chains.some((c) => c.auto === r.key || c.autoNo?.includes(r.key))) continue // made before (and maybe deleted: then you said no)
-    const current = chains.filter((c) => !c.deleted)
-    if (current.some((c) => chainHasSequence(c.nodes, r.taskIds))) continue // you already have this routine
+  for (const r of findRoutines(done, { gapMin: s.autoChainGap, minDays: s.autoChainDays, sameDay: s.autoChainSameDay, skip })) {
     const titles = r.taskIds.map((id) => live.get(id)!.title)
     const nodes: ChainNode[] = r.taskIds.map((taskId, i) => ({
       id: `n${i}`,
@@ -554,10 +650,7 @@ export async function spotRoutines(): Promise<SpottedChain[]> {
     }))
     const title = titles.length <= 3 ? titles.join(' → ') : `${titles[0]} → … → ${titles[titles.length - 1]}`
     // A shorter auto chain you haven't changed can simply grow.
-    const old = current.find(
-      (c) => c.auto && grewFrom(c.auto, r) && c.nodes.length === c.auto.split('>').length && chainHasSequence(c.nodes, c.auto.split('>')),
-    )
-    if (!old && current.some((c) => r.taskIds.every((id) => c.nodes.some((n) => n.taskId === id)))) continue
+    const old = current.find((c) => c.auto && untouched(c) && grewFrom(c.auto, r))
     const when = r.days.every((d) => isWorkDay(d)) ? 'work' : r.days.every((d) => !isWorkDay(d)) ? 'free' : 'any'
     const chain: Chain = old
       ? { ...old, auto: r.key, nodes, title: old.title === old.nodes.map((n) => n.title).join(' → ') ? title : old.title }

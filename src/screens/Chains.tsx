@@ -123,7 +123,7 @@ function ChainCard(props: { chain: Chain; ctx: ChainCtx; tasksById: Map<string, 
         <div className="chain-card-top">
           <span className="chain-card-title">{chain.title || 'Untitled chain'}</span>
           {chain.auto && (
-            <span className="chain-auto" title="Made automatically from things you do back to back">
+            <span className="chain-auto" title="Made automatically from things you often do together">
               ✨ Auto
             </span>
           )}

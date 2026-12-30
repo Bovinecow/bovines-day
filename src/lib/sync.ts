@@ -101,7 +101,9 @@ async function push() {
 
 async function pull() {
   const userId = session!.user.id
-  const cursorKey = `pullRev:${userId}`
+  // The kinds are part of the key: an older version skips kinds it doesn't know,
+  // so after an update that adds one, read everything again once.
+  const cursorKey = `pullRev:${userId}:${Object.keys(SYNCED).join(',')}`
   let rev = (await getMeta<number>(cursorKey)) ?? 0
   for (;;) {
     const { data, error } = await supabase!

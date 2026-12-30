@@ -34,6 +34,8 @@ export interface Task extends SyncMeta {
   completionMode: CompletionMode
   parentId?: string // pieces from "shrink it" (one-time tasks under a parent)
   subtasks?: Subtask[] // checklist; resets each occurrence. undefined = starter suggestions
+  rotate?: boolean // parts take turns: one is enough for the day (undefined = the starter choice)
+  eventId?: string // a prep task for a calendar event
   projectDone?: number // big-project progress (Phase 3)
   projectTarget?: number
   pushCount: number // times pushed/moved later since last done
@@ -110,6 +112,16 @@ export interface ChainLog extends SyncMeta {
 }
 
 export type Feeling = 'low' | 'okay' | 'good'
+
+/** Something on the calendar that isn't a to-do: an appointment, a visit, a trip. */
+export interface CalEvent extends SyncMeta {
+  title: string
+  day: string
+  endDay?: string // several days
+  time?: string // "14:30"; none = all day
+  note?: string
+  createdAt: number
+}
 
 /** One "What should I do?" request. */
 export interface Checkin extends SyncMeta {
@@ -195,7 +207,12 @@ export interface Settings extends SyncMeta {
   nudgeDays: number
   // Auto chains
   autoChainOn: boolean // turn things I do back to back into chains
+  autoChainSameDay: boolean // same day, same order is enough; off = back to back within autoChainGap
   autoChainGap: number // minutes between one thing and the next
+  // Today's pace
+  paceOn: boolean
+  paceMinutes: Record<Feeling, number> // how much fits a low / okay / good day
+  dayEnergy?: { day: string; energy: Feeling } // what you said today
   autoChainDays: number // on this many different days (within two weeks)
 }
 
@@ -224,8 +241,11 @@ export const DEFAULT_SETTINGS: Settings = {
   nudgeOn: true,
   nudgeDays: 7,
   autoChainOn: true,
+  autoChainSameDay: true,
   autoChainGap: 30,
   autoChainDays: 3,
+  paceOn: true,
+  paceMinutes: { low: 15, okay: 60, good: 120 },
   barriers: [
     { id: 'exhausted', label: 'Exhausted', fix: 'Take a nap. Pick a length, lie down, and the timer will wake you.', timers: [20, 90] },
     { id: 'energy', label: 'Pent-up emotion or energy', fix: 'Take your pre-workout, then head to the gym.', timers: [], action: 'task', taskId: 'seed-gym' },

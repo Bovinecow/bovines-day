@@ -3,6 +3,7 @@ import { IconClock, IconClose, IconFoot } from '../components/Icons'
 import { TimerRing, useCountdown } from '../components/Timer'
 import { WhyLine } from '../components/WhyLine'
 import { ringAlarm } from '../lib/celebrate'
+import { minutesOf } from '../lib/subtasks'
 import { candidates, PICK_LABEL, pickThree, smallest, TINY_STEPS, type Pick } from '../lib/picker'
 import { dayKey } from '../lib/schedule'
 import { inProgressLinks, startCheckin, updateCheckin, useAllTasksById, useChainCtx, useChains, useSettings, useTasks } from '../lib/store'
@@ -149,7 +150,7 @@ export function WhatNow(props: {
                   <WhyLine task={p.task} still />
                   <span className="task-meta">
                     <span className="pill-min">
-                      <IconClock /> {p.task.minutes} min
+                      <IconClock /> {minutesOf(p.task)} min
                     </span>
                     <span className={`fr fr-${p.task.friction}`}>{p.task.friction}</span>
                     {p.overdueDays > 0 && <span className="overdue">{p.overdueDays}d overdue</span>}

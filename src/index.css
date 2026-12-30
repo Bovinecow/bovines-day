@@ -3714,3 +3714,314 @@ textarea.input {
   background: var(--surface-2);
   color: var(--text);
 }
+
+/* ================= Parts, how-to, pace, calendar ================= */
+.turn-hint {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.turns-note {
+  margin: 0 0 6px;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.turns-note.is-asking {
+  font-size: 16px;
+  font-weight: 750;
+  color: var(--text);
+}
+.check-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.check-label {
+  flex: 1;
+}
+.check-ago {
+  font-size: 12px;
+  color: var(--text-2);
+}
+.howto-btn {
+  flex-shrink: 0;
+  min-height: 36px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.turns-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.howto-steps {
+  margin: 14px 0;
+  padding-left: 24px;
+  display: grid;
+  gap: 10px;
+}
+.howto-steps li::marker {
+  font-weight: 800;
+  color: var(--accent);
+}
+.howto-tip {
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+}
+.split-sets {
+  margin: 12px 0;
+}
+.split-parts {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.split-part {
+  min-height: 46px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  text-align: left;
+  font-weight: 650;
+  background: var(--surface-2);
+}
+.split-part.is-on {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.part-pick .chips {
+  justify-content: center;
+  margin-top: 6px;
+}
+
+.pace {
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.pace p {
+  margin: 0;
+}
+.pace-q {
+  font-weight: 750;
+}
+.pace-btns {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+}
+.pace-btn {
+  flex: 1;
+  min-height: 44px;
+  border-radius: var(--radius-sm);
+  font-weight: 700;
+  font-size: 14px;
+  background: var(--surface-2);
+}
+.pace-btn[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.breather {
+  list-style: none;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--text-2);
+}
+.over-pace {
+  margin-top: 12px;
+}
+.over-pace-btn {
+  width: 100%;
+  min-height: 44px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed color-mix(in srgb, var(--text-2) 40%, transparent);
+  text-align: left;
+  font-size: 14px;
+  color: var(--text-2);
+}
+.over-pace .task-list {
+  margin-top: 10px;
+}
+
+.month-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 16px 0 8px;
+}
+.month-head h2 {
+  font-size: 18px;
+  font-weight: 750;
+  min-width: 150px;
+  text-align: center;
+}
+.month-head .icon-btn {
+  font-size: 22px;
+}
+.month-head .btn {
+  margin-left: auto;
+}
+.month {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+}
+.month-wd {
+  text-align: center;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--text-2);
+}
+.month-day {
+  min-height: 66px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 10px;
+  text-align: left;
+  background: var(--surface);
+  border: 2px solid transparent;
+}
+.month-day.is-free {
+  background: var(--surface-2);
+}
+.month-day.is-out {
+  opacity: 0.45;
+}
+.month-day.is-picked {
+  border-color: var(--accent);
+}
+.month-n {
+  align-self: flex-start;
+  min-width: 22px;
+  padding: 0 3px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 22px;
+}
+.month-day.is-past .month-n {
+  color: var(--text-2);
+}
+.month-day.is-today .month-n {
+  border-radius: 11px;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.month-ev {
+  overflow: hidden;
+  white-space: nowrap;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 15px;
+  background: var(--accent-soft);
+}
+.month-more {
+  font-size: 10px;
+  color: var(--text-2);
+}
+.month-count {
+  margin-top: auto;
+  text-align: right;
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--text-2);
+}
+.month-key {
+  margin: 8px 4px 0;
+}
+.month-add {
+  margin-top: 12px;
+}
+.month-done {
+  list-style: none;
+  margin: 0 4px 6px;
+  padding: 0;
+  color: var(--text-2);
+}
+.event-row {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 8px;
+  padding: 11px 14px;
+  border-radius: var(--radius-sm);
+  text-align: left;
+  background: var(--accent-soft);
+}
+.event-time {
+  flex-shrink: 0;
+  min-width: 62px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent);
+}
+.event-main {
+  min-width: 0;
+  display: grid;
+  overflow-wrap: anywhere;
+}
+.coming-up {
+  margin-top: 4px;
+}
+.event-when {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 12px;
+}
+.prep-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.prep-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 138px 36px;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.prep-list li.is-done {
+  opacity: 0.55;
+}
+.prep-list select.input {
+  font-size: 13px;
+  padding-right: 26px;
+}
+.move-any {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0;
+}
+.move-any span {
+  white-space: nowrap;
+  font-weight: 650;
+}
+/* The toast is inverted (dark on light, light on dark), so its links are too. */
+.toast .toast-undo {
+  color: color-mix(in srgb, var(--accent) 45%, #fff);
+}
+[data-theme='dark'] .toast .toast-undo {
+  color: color-mix(in srgb, var(--accent) 60%, #000);
+}

@@ -33,7 +33,7 @@ import { StartMode } from './screens/StartMode'
 import { TaskEditor } from './screens/TaskEditor'
 import { Tasks } from './screens/Tasks'
 import { Today } from './screens/Today'
-import { Week } from './screens/Week'
+import { Week, type PlanMode } from './screens/Week'
 import { WhatNow } from './screens/WhatNow'
 
 type Tab = 'today' | 'week' | 'chains' | 'tasks' | 'rewards' | 'settings'
@@ -62,7 +62,7 @@ export default function App() {
   const [focus, setFocus] = useState<Focus | null>(null)
   const [shrinking, setShrinking] = useState<Task | null>(null)
   const [voice, setVoice] = useState(false)
-  const [weekMode, setWeekMode] = useState<'ahead' | 'back'>('ahead')
+  const [weekMode, setWeekMode] = useState<PlanMode>('ahead')
   const [next, setNext] = useState<{ links: NextLink[]; key: number } | null>(null)
   const setTab = (t: Tab) => {
     setTabState(t)
@@ -127,10 +127,10 @@ export default function App() {
       const { chain, before } = found[0]
       const msg =
         found.length > 1
-          ? `🔗 ${found.length} new chains from things you do back to back`
+          ? `🔗 ${found.length} new chains from things you often do together`
           : before
             ? `🔗 Chain grew: ${chain.title}`
-            : `🔗 New chain: ${chain.title}. You do these back to back.`
+            : `🔗 New chain: ${chain.title}. You often do these on the same day.`
       showToast(
         msg,
         () =>
@@ -159,7 +159,7 @@ export default function App() {
 
       <nav className="tabbar" aria-label="Main">
         <TabButton active={tab === 'today'} onClick={() => setTab('today')} icon={<IconSun />} label="Today" />
-        <TabButton active={tab === 'week'} onClick={() => setTab('week')} icon={<IconCalendar />} label="Week" />
+        <TabButton active={tab === 'week'} onClick={() => setTab('week')} icon={<IconCalendar />} label="Plan" />
         <TabButton active={tab === 'chains'} onClick={() => setTab('chains')} icon={<IconChain />} label="Chains" />
         <TabButton active={tab === 'tasks'} onClick={() => setTab('tasks')} icon={<IconList />} label="Tasks" />
         <TabButton active={tab === 'rewards'} onClick={() => setTab('rewards')} icon={<IconStar />} label="Rewards" />

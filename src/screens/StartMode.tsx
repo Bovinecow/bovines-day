@@ -8,7 +8,11 @@ import { db } from '../lib/db'
 import { isChainStep, type StartTarget } from '../components/ui'
 import { asksEnergy, fitsEnergy } from '../lib/chains'
 import type { Feeling } from '../lib/types'
-import { completeTask, creditText, logNode, nextLinksAfter, useSettings, type NextLink } from '../lib/store'
+import { completeTask, creditText, finishParts, logNode, nextLinksAfter, usePartTimes, useSettings, type NextLink } from '../lib/store'
+import { howTo } from '../lib/howto'
+import { byNeglect, rotates, subtasksOf } from '../lib/subtasks'
+import { blankTask } from '../lib/store'
+import { HowToSheet } from '../components/Parts'
 
 type Phase = 'running' | 'ended' | 'complete' | 'stopped'
 
@@ -29,7 +33,13 @@ export function StartMode(props: { target: StartTarget; onClose: () => void; onN
   const [points, setPoints] = useState('')
   const [energy, setEnergy] = useState<Feeling | null>(null)
   const fork = asksEnergy(chainNext.map((l) => l.node))
-  const nextShown = fork && energy ? fitsEnergy(chainNext.map((l) => ({ ...l, energy: l.node.energy })), energy) : chainNext
+  const nextShown =
+    fork && energy
+      ? fitsEnergy(
+          chainNext.map((l) => ({ ...l, energy: l.node.energy })),
+          energy,
+        )
+      : chainNext
 
   const total = settings.timerMinutes * 60_000
   const [endAt, setEndAt] = useState(() => Date.now() + total)
@@ -51,13 +61,31 @@ export function StartMode(props: { target: StartTarget; onClose: () => void; onN
   }, [task?.parentId, task?.id, phase])
   const parent = useLiveQuery(() => (task?.parentId ? db.tasks.get(task.parentId) : undefined), [task?.parentId])
 
+  // Parts take turns: start with the most neglected one (you can switch), and remember which you did.
+  const [nobody] = useState(blankTask)
+  const partTimes = usePartTimes(initialTask ?? nobody)
+  const turns = !!task && rotates(task)
+  const [partId, setPartId] = useState<string | null>(null)
+  const [guideOpen, setGuideOpen] = useState(false)
+  const partOrder = turns && partTimes ? byNeglect(subtasksOf(task), partTimes) : []
+  if (turns && !partId && partOrder[0]) setPartId(partOrder[0].id)
+  const part = turns ? subtasksOf(task).find((s) => s.id === partId) : undefined
+  const guide = part ? howTo(part.title, task!.title) : task ? howTo(task.title) : undefined
+
   const title = tiny ?? chainStep?.title ?? task?.title ?? ''
-  const step = tiny ?? (chainStep ? chainStep.note || 'Just this one step.' : task?.firstStep || 'Walk over to it and begin.')
+  // "Spray the sink" is no help when today's part is the mirror: use that part's own first step.
+  const otherPart =
+    part && !task!.firstStep.toLowerCase().includes(part.title.toLowerCase())
+      ? partOrder.some((s) => s.id !== part.id && task!.firstStep.toLowerCase().includes(s.title.toLowerCase()))
+      : false
+  const step =
+    tiny ??
+    (chainStep ? chainStep.note || 'Just this one step.' : (otherPart ? guide?.steps[0] : task?.firstStep) || 'Walk over to it and begin.')
   const cat = task?.category ?? 'growth'
 
   async function finish() {
     stopAlarm.current?.()
-    if (task) setPoints(await creditText(await completeTask(task.id, { oneMoreRound: rounds > 0 })))
+    if (task) setPoints(await creditText((await finishParts(task, part ? [part.id] : [], { oneMoreRound: rounds > 0 })).at(-1)))
     if (chainStep) await logNode(chainStep.chainId, chainStep.nodeId)
     celebrateBig()
     setPhase('complete')
@@ -97,10 +125,28 @@ export function StartMode(props: { target: StartTarget; onClose: () => void; onN
       {(phase === 'running' || phase === 'ended') && (
         <div className="focus-body">
           <p className="focus-title">{title}</p>
+          {part && (
+            <div className="part-pick">
+              <p className="focus-sub">Just this part today:</p>
+              <div className="chips wrap">
+                {partOrder.map((s) => (
+                  <button key={s.id} className="chip" aria-pressed={s.id === part.id} onClick={() => setPartId(s.id)}>
+                    {s.title}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {parent && <p className="focus-sub">a piece of “{parent.title}”</p>}
           <p className="focus-step">
             <IconFoot /> {step}
           </p>
+          {guide && (
+            <button className="btn btn-soft btn-sm" onClick={() => setGuideOpen(true)}>
+              How do I do this?
+            </button>
+          )}
+          {guide && guideOpen && <HowToSheet guide={guide} onClose={() => setGuideOpen(false)} />}
           {task && <WhyLine task={task} parent={parent} big />}
           <TimerRing
             remaining={phase === 'ended' ? 0 : remaining}
@@ -182,7 +228,13 @@ export function StartMode(props: { target: StartTarget; onClose: () => void; onN
                   className="btn btn-primary btn-lg chain-next-btn"
                   onClick={() =>
                     props.onStart(
-                      l.task ?? { chainId: l.chain.id, nodeId: l.node.id, title: l.node.title, note: l.node.note, chainTitle: l.chain.title },
+                      l.task ?? {
+                        chainId: l.chain.id,
+                        nodeId: l.node.id,
+                        title: l.node.title,
+                        note: l.node.note,
+                        chainTitle: l.chain.title,
+                      },
                     )
                   }
                 >

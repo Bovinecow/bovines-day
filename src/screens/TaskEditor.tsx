@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Field, Segmented, Sheet, useUI } from '../components/ui'
 import { WEEKDAY_LETTERS } from '../lib/schedule'
 import { deleteTask, saveTask, useSettings } from '../lib/store'
-import { subtasksOf } from '../lib/subtasks'
+import { rotates, subtasksOf } from '../lib/subtasks'
 import { newId } from '../lib/db'
 import { taskWhys } from '../lib/why'
 import type { Category, CompletionMode, DayPref, Friction, Task, TaskType } from '../lib/types'
@@ -120,6 +120,16 @@ export function TaskEditor(props: { task: Task; isNew: boolean; onClose: () => v
             onChange={(e) => setSubText(e.target.value)}
           />
         </Field>
+
+        {t.type === 'recurring' && subText.split('\n').filter((x) => x.trim()).length > 1 && (
+          <label className="toggle-row">
+            <span>
+              Parts take turns
+              <span className="field-hint">one part is enough each time, and the most neglected goes first</span>
+            </span>
+            <input type="checkbox" className="switch" checked={t.rotate ?? rotates(props.task)} onChange={(e) => set('rotate', e.target.checked)} />
+          </label>
+        )}
 
         <Field label="Category">
           <Segmented<Category>

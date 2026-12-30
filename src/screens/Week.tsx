@@ -1,6 +1,8 @@
 import { useMemo, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
 import { Segmented, Sheet, useUI } from '../components/ui'
 import { Lookback } from './Lookback'
+import { Month } from './Month'
+import { minutesOf } from '../lib/subtasks'
 import { addDays, dayKey, isWorkDay, occurrences, weekday } from '../lib/schedule'
 import { moveTask, restoreTask, toggleNoWork, useSettings, useTasks, lastPushCost } from '../lib/store'
 import type { Task } from '../lib/types'
@@ -23,7 +25,9 @@ function dateLabel(key: string) {
   return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 }
 
-export function Week(props: { now: number; mode: 'ahead' | 'back'; onMode: (m: 'ahead' | 'back') => void }) {
+export type PlanMode = 'ahead' | 'month' | 'back'
+
+export function Week(props: { now: number; mode: PlanMode; onMode: (m: PlanMode) => void }) {
   const settings = useSettings()
   const tasks = useTasks()
   const ui = useUI()
@@ -38,7 +42,7 @@ export function Week(props: { now: number; mode: 'ahead' | 'back'; onMode: (m: '
         m.get(o.day)?.push({ task: t, first: o.first, overdueDays: o.overdueDays })
     }
     for (const list of m.values())
-      list.sort((a, b) => Number(b.first) - Number(a.first) || b.overdueDays - a.overdueDays || a.task.minutes - b.task.minutes)
+      list.sort((a, b) => Number(b.first) - Number(a.first) || b.overdueDays - a.overdueDays || minutesOf(a.task) - minutesOf(b.task))
     return m
   }, [tasks, today, days, settings.dayStartHour])
 
@@ -101,21 +105,24 @@ export function Week(props: { now: number; mode: 'ahead' | 'back'; onMode: (m: '
   return (
     <div className="screen">
       <header className="screen-head">
-        <h1>Week</h1>
+        <h1>Plan</h1>
       </header>
       <div className="week-mode">
         <Segmented
-          ariaLabel="Week view"
+          ariaLabel="Plan view"
           value={props.mode}
           onChange={props.onMode}
           options={[
-            { value: 'ahead', label: 'Ahead' },
+            { value: 'ahead', label: 'Week' },
+            { value: 'month', label: 'Month' },
             { value: 'back', label: 'Look back' },
           ]}
         />
       </div>
       {props.mode === 'back' ? (
         <Lookback today={today} />
+      ) : props.mode === 'month' ? (
+        <Month today={today} onMove={(task, from) => setMoving({ task, from })} />
       ) : (
         <>
           <p className="muted small week-help">
@@ -124,7 +131,7 @@ export function Week(props: { now: number; mode: 'ahead' | 'back'; onMode: (m: '
 
           {days.map((d) => {
             const items = byDay.get(d) ?? []
-            const mins = items.reduce((s, i) => s + i.task.minutes, 0)
+            const mins = items.reduce((s, i) => s + minutesOf(i.task), 0)
             return (
               <section
                 key={d}
@@ -184,7 +191,7 @@ export function Week(props: { now: number; mode: 'ahead' | 'back'; onMode: (m: '
                         >
                           <span className="week-item-title">{it.task.title}</span>
                           <span className="week-item-meta">
-                            {it.task.minutes}m{it.overdueDays > 0 && <span className="overdue"> · {it.overdueDays}d overdue</span>}
+                            {minutesOf(it.task)}m{it.overdueDays > 0 && <span className="overdue"> · {it.overdueDays}d overdue</span>}
                             {(it.task.pushCount ?? 0) > 0 && it.first && <span className="pushed"> · pushed {it.task.pushCount}×</span>}
                             {!it.first && ' · repeat'}
                           </span>
@@ -223,6 +230,19 @@ export function Week(props: { now: number; mode: 'ahead' | 'back'; onMode: (m: '
               </button>
             ))}
           </div>
+          <label className="move-any">
+            <span>Another day</span>
+            <input
+              className="input"
+              type="date"
+              min={today}
+              onChange={(e) => {
+                if (!e.target.value || e.target.value < today) return
+                void move(moving.task, moving.from, e.target.value)
+                setMoving(null)
+              }}
+            />
+          </label>
           <button
             className="btn btn-ghost"
             onClick={() => {
